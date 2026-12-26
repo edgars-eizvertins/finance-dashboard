@@ -89,6 +89,8 @@ arm64 under the same tag. To publish a new version, commit, sign in with `docker
 It also moves `latest`, and refuses a version that already exists. Then raise `IMAGE_TAG` in
 `compose.yaml` to match.
 
+The description on Docker Hub is a copy of [docs/docker-hub.md](docs/docker-hub.md). Change both together.
+
 ## Deploy to a Raspberry Pi
 
 The Pi pulls the image, so nothing is built there. Create the folder and copy two files:
