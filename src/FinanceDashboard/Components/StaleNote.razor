@@ -1,0 +1,12 @@
+@if (Reason == Freshness.NotLoaded)
+{
+    <p class="hint">@Reason</p>
+}
+else if (Reason is not null)
+{
+    <p class="stale"><strong>⚠ Stale</strong> @Reason</p>
+}
+
+@code {
+    [Parameter, EditorRequired] public string? Reason { get; set; }
+}

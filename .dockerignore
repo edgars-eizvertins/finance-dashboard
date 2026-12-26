@@ -1,0 +1,11 @@
+.git/
+.claude/
+**/bin/
+**/obj/
+**/data/
+tests/
+*.md
+.env
+compose.yaml
+Dockerfile
+.dockerignore

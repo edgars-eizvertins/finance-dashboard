@@ -1,0 +1,17 @@
+bin/
+obj/
+*.user
+.vs/
+.idea/
+.vscode/
+TestResults/
+
+# Local database
+data/
+*.db
+*.db-shm
+*.db-wal
+
+# Local settings
+.env
+appsettings.Local.json

@@ -1,0 +1,13 @@
+<section class="card">
+    <h3>@Series.Definition.Name</h3>
+    <LatestValue Series="Series" />
+    <Chart Title="@Series.Definition.Name" Series="[Series]" Today="Today" Years="Years" />
+    <p class="hint">@Note</p>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public SeriesSnapshot Series { get; set; } = null!;
+    [Parameter, EditorRequired] public DateOnly Today { get; set; }
+    [Parameter, EditorRequired] public int Years { get; set; }
+    [Parameter] public string? Note { get; set; }
+}

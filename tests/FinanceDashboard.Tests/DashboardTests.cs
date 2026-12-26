@@ -1,0 +1,145 @@
+using FinanceDashboard.Dashboard;
+using FinanceDashboard.Sources;
+using FinanceDashboard.Storage;
+
+namespace FinanceDashboard.Tests;
+
+public class DashboardTests
+{
+    private static readonly DateOnly Today = Sample.SavedOn;
+    private static readonly DateTimeOffset Now = Sample.SavedAt;
+    private static readonly SourceStatus Ok = new(Now, Now, null);
+
+    [Fact]
+    public void Value_older_than_expected_is_stale_even_when_the_source_answers()
+    {
+        var clock = new TestTime(Now).Clock();
+        string? Reason(SeriesDefinition series, DateOnly newest) =>
+            Freshness.StaleReason(series, new StoredSeries("", [new(newest, 1m)], null), Ok, clock);
+
+        Assert.Null(Reason(SeriesCatalog.Brent, Today.AddDays(-7)));
+        Assert.NotNull(Reason(SeriesCatalog.Brent, Today.AddDays(-8)));
+
+        // The November average is the newest there can be in late December.
+        Assert.Null(Reason(SeriesCatalog.Euribor3M, new DateOnly(2026, 11, 1)));
+        Assert.NotNull(Reason(SeriesCatalog.Euribor3M, new DateOnly(2026, 10, 1)));
+    }
+
+    [Fact]
+    public void Source_that_was_not_read_for_days_is_stale()
+    {
+        var status = new SourceStatus(Now.AddDays(-4), Now.AddDays(-4), null);
+
+        Assert.Contains("Not updated since", Freshness.StaleReason(status, new TestTime(Now).Clock()));
+    }
+
+    [Fact]
+    public void Summary_reports_the_deposit_rate_change_from_the_samples()
+    {
+        var line = Assert.Single(Summary(Snapshot(SeriesCatalog.DepositRate, "%",
+            [.. EcbSeriesSource.Parse(Sample.Read("ecb-deposit-rate.csv"))])));
+
+        Assert.Equal("The ECB deposit rate went up from 2.50% to 2.75% on 23 Dec 2026.", line);
+    }
+
+    [Fact]
+    public void Summary_does_not_repeat_an_older_deposit_rate_change()
+    {
+        var line = Assert.Single(Summary(Snapshot(SeriesCatalog.DepositRate, "%",
+            [new(Today.AddDays(-9), 2.5m), new(Today.AddDays(-8), 2.75m), new(Today, 2.75m)])));
+
+        Assert.Equal("The ECB deposit rate did not change. It is 2.75%.", line);
+    }
+
+    [Fact]
+    public void Summary_lists_large_moves_first_and_groups_small_ones()
+    {
+        var lines = Summary(
+            Snapshot(SeriesCatalog.EurUsd, "USD", [new(new(2026, 12, 17), 1.0711m), new(new(2026, 12, 24), 1.0695m)]),
+            Snapshot(SeriesCatalog.Brent, "USD", [new(new(2026, 12, 17), 100m), new(new(2026, 12, 24), 95m)]));
+
+        Assert.Equal(
+            ["Brent oil fell 5.0% to 95.00 USD (17 Dec to 24 Dec).", "Little changed over the week: EUR/USD (−0.1%)."],
+            lines);
+    }
+
+    [Fact]
+    public void Summary_mentions_a_euribor_average_only_when_it_arrived_this_week()
+    {
+        Observation[] values = [new(new(2026, 10, 1), 2.635m), new(new(2026, 11, 1), 2.787m)];
+
+        Assert.Equal("New Euribor averages for Nov 2026: 3 months 2.787% (+0.152 pp).",
+            Assert.Single(Summary(Snapshot(SeriesCatalog.Euribor3M, "%", values, newestWasAdded: Now.AddDays(-2)))));
+        Assert.Equal("No new Euribor monthly average. The newest is for Nov 2026.",
+            Assert.Single(Summary(Snapshot(SeriesCatalog.Euribor3M, "%", values, newestWasAdded: Now.AddDays(-9)))));
+        Assert.Equal("No new Euribor monthly average. The newest is for Nov 2026.",
+            Assert.Single(Summary(Snapshot(SeriesCatalog.Euribor3M, "%", values, newestWasAdded: null))));
+    }
+
+    [Fact]
+    public void Summary_does_not_compare_stale_series()
+    {
+        var stale = Snapshot(SeriesCatalog.Brent, "USD", [new(new(2026, 12, 1), 100m), new(new(2026, 12, 8), 50m)])
+            with { StaleReason = "old" };
+
+        Assert.Equal("Not compared, because the data is missing or old: Brent oil.", Assert.Single(Summary(stale)));
+    }
+
+    [Fact]
+    public void Week_comparison_needs_a_value_from_about_a_week_earlier()
+    {
+        Observation newest = new(new(2026, 12, 24), 2m);
+
+        Assert.Equal(new(2026, 12, 16), WeeklySummary.WeekBefore([new(new(2026, 12, 16), 1m), new(new(2026, 12, 18), 1m), newest])?.Date);
+        Assert.Null(WeeklySummary.WeekBefore([new(new(2026, 11, 2), 1m), newest]));
+        Assert.Null(WeeklySummary.WeekBefore([]));
+    }
+
+    [Fact]
+    public void First_load_does_not_count_as_a_new_value()
+    {
+        using var database = new TestDatabase();
+        Observation october = new(new(2026, 10, 1), 2.6m), november = new(new(2026, 11, 1), 2.7m);
+
+        database.Store.SaveSeries("s", new FetchedSeries("%", [october]), Now);
+        Assert.Null(database.Store.GetSeries("s").NewestWasAdded);
+
+        database.Store.SaveSeries("s", new FetchedSeries("%", [october, november]), Now.AddDays(1));
+        Assert.Equal(Now.AddDays(1), database.Store.GetSeries("s").NewestWasAdded);
+
+        // A corrected value replaces the old one without looking new.
+        database.Store.SaveSeries("s", new FetchedSeries("%", [october, november with { Value = 2.8m }]), Now.AddDays(2));
+        var stored = database.Store.GetSeries("s");
+        Assert.Equal([2.6m, 2.8m], stored.Observations.Select(o => o.Value));
+        Assert.Equal(Now.AddDays(1), stored.NewestWasAdded);
+    }
+
+    [Fact]
+    public void Chart_covers_the_period_up_to_today_and_keeps_missing_values_empty()
+    {
+        var chart = ChartModel.Create(
+            [new("a", [new(Today.AddDays(-100), 1m), new(Today.AddDays(-50), 3m)]), new("b", [new(Today.AddDays(-100), 2m)])],
+            Today, years: 1)!;
+
+        Assert.Equal([0, 50], chart.Rows.Select(r => r.X));
+        Assert.Equal([3m, null], chart.Rows[1].Values);
+        Assert.Equal(["M0 100L50 0", "M0 50"], chart.Paths);
+        Assert.Equal(["1.0", "1.5", "2.0", "2.5", "3.0"], chart.YTicks.Select(t => t.Label));
+    }
+
+    [Fact]
+    public void Step_chart_keeps_the_exact_day_of_each_change()
+    {
+        var chart = ChartModel.Create(
+            [new("rate", [.. Enumerable.Range(0, 3000).Select(i => new Observation(Today.AddDays(i - 2999), i < 2997 ? 2.5m : 2.75m))])],
+            Today, years: 5, isStep: true)!;
+
+        Assert.Equal([new(2021, 12, 1), Today.AddDays(-2), Today], chart.Rows.Select(r => r.Date));
+    }
+
+    private static IReadOnlyList<string> Summary(params SeriesSnapshot[] series) => WeeklySummary.Build(series, [], Today, Now);
+
+    private static SeriesSnapshot Snapshot(
+        SeriesDefinition definition, string unit, Observation[] observations, DateTimeOffset? newestWasAdded = null) =>
+        new(definition, new StoredSeries(unit, observations, newestWasAdded), Ok, StaleReason: null);
+}

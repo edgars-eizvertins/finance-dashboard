@@ -1,0 +1,29 @@
+services:
+  finance-dashboard:
+    image: finance-dashboard:${IMAGE_TAG:-0.1.0}
+    build: .
+    container_name: finance-dashboard
+    restart: unless-stopped
+    ports:
+      # The app has no login, so only this machine can reach it by default.
+      # See "Opening it to the home network" in README.md before changing BIND_ADDRESS.
+      - "${BIND_ADDRESS:-127.0.0.1}:${PORT:-8094}:8080"
+    volumes:
+      - finance-dashboard-data:/data
+      - ${WATCHLIST:-./src/FinanceDashboard/watchlist.json}:/app/watchlist.json:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  finance-dashboard-data:

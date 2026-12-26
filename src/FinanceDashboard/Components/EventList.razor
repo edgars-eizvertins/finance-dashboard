@@ -1,0 +1,23 @@
+@using FinanceDashboard.Storage
+
+<ul class="events">
+    @foreach (var e in Events)
+    {
+        <li>
+            <time datetime="@e.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">@e.Date.ToString("ddd d MMM yyyy", CultureInfo.InvariantCulture)</time>
+            <span>@e.Title <small>@When(e.Date.DayNumber - Today.DayNumber)</small></span>
+        </li>
+    }
+</ul>
+
+@code {
+    [Parameter, EditorRequired] public IEnumerable<StoredEvent> Events { get; set; } = [];
+    [Parameter, EditorRequired] public DateOnly Today { get; set; }
+
+    private static string When(int days) => days switch
+    {
+        0 => "today",
+        1 => "tomorrow",
+        _ => $"in {days} days",
+    };
+}

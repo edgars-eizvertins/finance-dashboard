@@ -1,0 +1,66 @@
+using System.Net;
+using FinanceDashboard.Sources;
+using FinanceDashboard.Updates;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace FinanceDashboard.Tests;
+
+/// <summary>Renders the real page from a prepared database, with the update job switched off.</summary>
+public sealed class PageTests : IDisposable
+{
+    private readonly TestDatabase _database = new();
+    private readonly WebApplicationFactory<Updater> _app;
+
+    public PageTests() => _app = new WebApplicationFactory<Updater>().WithWebHostBuilder(host => host
+        .UseSetting("Dashboard:DatabasePath", _database.DatabasePath)
+        .ConfigureTestServices(services =>
+        {
+            services.RemoveAll<Microsoft.Extensions.Hosting.IHostedService>();
+            services.AddSingleton<TimeProvider>(new TestTime(Sample.SavedAt));
+        }));
+
+    public void Dispose()
+    {
+        _app.Dispose();
+        _database.Dispose();
+    }
+
+    [Fact]
+    public async Task Empty_database_shows_no_values_and_says_it_is_loading()
+    {
+        var html = await GetPage("/");
+
+        Assert.Contains("Loading the first data", html);
+        Assert.Contains("Not enough data for a chart yet", html);
+    }
+
+    [Fact]
+    public async Task Value_is_shown_with_its_date_source_and_stale_mark()
+    {
+        _database.Store.SaveSeries("brent",
+            YahooSeriesSource.Parse(Sample.Read("yahoo-brent.json"), "BZ=F", Sample.SavedAt), Sample.SavedAt.AddHours(-3));
+        _database.Store.SaveFailure("brent", "HTTP 429", Sample.SavedAt);
+
+        var html = await GetPage("/?years=5");
+
+        Assert.Contains("90.80 USD", html);
+        Assert.Contains("24 Dec 2026", html);
+        Assert.Contains("https://finance.yahoo.com/quote/BZ%3DF", html);
+        Assert.Contains("The last update failed (HTTP 429). Showing what was stored on 26 Dec 2026, 12:00.", html);
+    }
+
+    [Fact]
+    public async Task Unknown_period_falls_back_to_the_default()
+    {
+        Assert.Contains("""<a href="?years=1" aria-current="true">""", await GetPage("/?years=abc"));
+    }
+
+    [Fact]
+    public async Task Health_check_answers() => Assert.Equal("ok", await GetPage("/healthz"));
+
+    private async Task<string> GetPage(string url) => WebUtility.HtmlDecode(await _app.CreateClient().GetStringAsync(url));
+}

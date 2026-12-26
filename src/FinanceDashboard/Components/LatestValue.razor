@@ -1,0 +1,56 @@
+@inject LocalClock Clock
+
+@if (Series.Latest is { } latest)
+{
+    <div class="latest">
+        <div>
+            <p class="value">@Format.Value(Series.Definition, latest.Value, Series.Stored.Unit)</p>
+            <p class="date">@Format.Period(Series.Definition, latest.Date)</p>
+        </div>
+        <ul class="changes">
+            @foreach (var change in Changes(latest))
+            {
+                <li>@change</li>
+            }
+        </ul>
+    </div>
+}
+else
+{
+    <p class="value">–</p>
+}
+<StaleNote Reason="@Series.StaleReason" />
+<p class="source">
+    Source: <a href="@Series.Definition.SourceUrl">@Series.Definition.SourceName</a>@(Series.Status?.LastSuccess is { } success ? $", read {Format.Time(Clock.ToLocal(success))}" : "")
+</p>
+
+@code {
+    [Parameter, EditorRequired] public SeriesSnapshot Series { get; set; } = null!;
+
+    private IEnumerable<string> Changes(FinanceDashboard.Sources.Observation latest)
+    {
+        var definition = Series.Definition;
+        var observations = Series.Stored.Observations;
+        if (definition == SeriesCatalog.DepositRate)
+        {
+            if (WeeklySummary.LastChange(observations) is { } last)
+                yield return $"{Format.Change(definition, last.Before, latest.Value)} on {Format.Date(last.Date)}";
+            yield break;
+        }
+
+        if (Series.Previous is { } previous)
+            yield return Since(previous);
+        if (definition.IsMonthly)
+        {
+            if (observations.FirstOrDefault(o => o.Date == latest.Date.AddYears(-1)) is { Date.Year: > 1 } yearAgo)
+                yield return Since(yearAgo);
+        }
+        else if (WeeklySummary.WeekBefore(observations) is { } weekBefore && weekBefore.Date != Series.Previous?.Date)
+        {
+            yield return Since(weekBefore);
+        }
+
+        string Since(FinanceDashboard.Sources.Observation from) =>
+            $"{Format.Change(definition, from.Value, latest.Value)} since {Format.Period(definition, from.Date)}";
+    }
+}

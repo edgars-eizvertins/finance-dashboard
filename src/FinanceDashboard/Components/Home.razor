@@ -1,0 +1,140 @@
+@page "/"
+@inject DashboardReader Reader
+@inject SeriesCatalog Catalog
+
+@if (_data.IsLoading)
+{
+    <HeadContent>
+        <meta http-equiv="refresh" content="10" />
+    </HeadContent>
+}
+
+<main>
+    <header class="page-header">
+        <h1>Finance dashboard</h1>
+        <p>@Format.Date(_data.Today). Information only, not investment advice.</p>
+        @if (_data.IsLoading)
+        {
+            <p class="notice" role="status">Loading the first data. This takes about a minute, and the page reloads by itself.</p>
+        }
+    </header>
+
+    <div class="top">
+        <section class="card" aria-labelledby="week">
+            <h2 id="week">What changed this week</h2>
+            <ul class="summary">
+                @foreach (var line in _data.WeeklySummary)
+                {
+                    <li>@line</li>
+                }
+            </ul>
+        </section>
+
+        <section class="card" aria-labelledby="dates">
+            <h2 id="dates">Coming dates</h2>
+            @if (_data.Events.Count == 0)
+            {
+                <p>No dates are stored yet.</p>
+            }
+            else
+            {
+                <EventList Events="_data.Events.Take(EventsShown)" Today="_data.Today" />
+                @if (_data.Events.Count > EventsShown)
+                {
+                    <details>
+                        <summary>Show @(_data.Events.Count - EventsShown) more</summary>
+                        <EventList Events="_data.Events.Skip(EventsShown)" Today="_data.Today" />
+                    </details>
+                }
+            }
+            @foreach (var calendar in _data.Calendars)
+            {
+                <p class="source">
+                    Source: <a href="@calendar.Source.PageUrl">@calendar.Source.Name</a>@Checked(calendar.Status)
+                </p>
+                <StaleNote Reason="@calendar.StaleReason" />
+            }
+            <p class="source">
+                US inflation dates are missing, because the official site blocks automatic reading. See the
+                <a href="https://www.bls.gov/schedule/news_release/cpi.htm">BLS schedule</a>.
+            </p>
+        </section>
+    </div>
+
+    <nav class="ranges" aria-label="Chart period">
+        <span>Charts show</span>
+        @foreach (var years in Ranges)
+        {
+            <a href="@($"?years={years}")" aria-current="@(years == _years ? "true" : null)">@years @(years == 1 ? "year" : "years")</a>
+        }
+        @if (_years > 1)
+        {
+            <span class="hint">Daily prices are drawn as the last value of each week.</span>
+        }
+    </nav>
+
+    <section class="card" aria-labelledby="euribor">
+        <h2 id="euribor">Euribor, monthly averages</h2>
+        <p class="hint">Each value is the average of a whole month, not the daily rate that a loan contract may use.</p>
+        <div class="tiles">
+            @foreach (var (series, index) in Euribor.Select((s, i) => (_data[s], i)))
+            {
+                <div>
+                    <h3><span class="key line-@(index + 1)"></span>@series.Definition.Name</h3>
+                    <LatestValue Series="series" />
+                </div>
+            }
+        </div>
+        <Chart Title="Euribor, monthly averages in percent" Series="[.. Euribor.Select(s => _data[s])]" Today="_data.Today" Years="_years" />
+    </section>
+
+    <div class="grid">
+        <SeriesCard Series="_data[SeriesCatalog.DepositRate]" Today="_data.Today" Years="_years"
+                    Note="The rate banks get for overnight deposits at the ECB. The line shows when each change took effect." />
+        <SeriesCard Series="_data[SeriesCatalog.EurUsd]" Today="_data.Today" Years="_years"
+                    Note="ECB reference rate: US dollars for one euro." />
+        <SeriesCard Series="_data[SeriesCatalog.Brent]" Today="_data.Today" Years="_years"
+                    Note="Daily close of the nearest futures contract, in dollars per barrel. About once a month the source moves to the next contract, which can shift the price without a market move." />
+    </div>
+
+    <h2>Watchlist</h2>
+    @if (Catalog.Watchlist.Count == 0)
+    {
+        <p>The watchlist is empty. Add symbols to watchlist.json.</p>
+    }
+    else if (Catalog.WatchlistIsPlaceholder)
+    {
+        <p class="notice">These funds are placeholders, not recommendations. Choose your own in watchlist.json.</p>
+    }
+    <div class="grid">
+        @foreach (var definition in Catalog.Watchlist)
+        {
+            <SeriesCard @key="definition.Id" Series="_data[definition]" Today="_data.Today" Years="_years"
+                        Note="@($"{definition.SourceKey}, daily close.")" />
+        }
+    </div>
+</main>
+
+@code {
+    private const int EventsShown = 6;
+    private static readonly int[] Ranges = [1, 5, 10];
+    private static readonly SeriesDefinition[] Euribor =
+        [SeriesCatalog.Euribor3M, SeriesCatalog.Euribor6M, SeriesCatalog.Euribor12M];
+
+    private DashboardSnapshot _data = null!;
+    private int _years;
+
+    [Inject] private LocalClock Clock { get; set; } = null!;
+
+    // Text, because a number parameter would turn a mistyped address into an error page.
+    [SupplyParameterFromQuery(Name = "years")] private string? RequestedYears { get; set; }
+
+    protected override void OnInitialized()
+    {
+        _data = Reader.Read();
+        _years = int.TryParse(RequestedYears, out var years) && Ranges.Contains(years) ? years : Ranges[0];
+    }
+
+    private string Checked(FinanceDashboard.Storage.SourceStatus? status) =>
+        status?.LastSuccess is { } success ? $", read {Format.Time(Clock.ToLocal(success))}" : "";
+}

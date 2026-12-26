@@ -1,0 +1,80 @@
+@* The table below the chart holds every drawn value. chart.js reads it for the tooltip, so there
+   is one copy of the data and the page still works without JavaScript. *@
+@if (_chart is null)
+{
+    <p class="hint">Not enough data for a chart yet.</p>
+}
+else
+{
+    <figure class="chart" data-step="@(_chart.IsStep ? "true" : null)">
+        <div class="plot" tabindex="0" role="img" aria-label="@($"Chart: {Title}. Use the arrow keys to read values, or open the table below.")">
+            @foreach (var tick in _chart.YTicks)
+            {
+                <span class="y-tick" style="top:@Percent(tick.Position)">@tick.Label@(Definition.Kind == ValueKind.Percent ? "%" : "")</span>
+            }
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                @foreach (var tick in _chart.YTicks)
+                {
+                    <line class="grid-line" x1="0" x2="100" y1="@Number(tick.Position)" y2="@Number(tick.Position)" />
+                }
+                @for (var i = 0; i < _chart.Paths.Count; i++)
+                {
+                    <path class="line line-@(i + 1)" d="@_chart.Paths[i]" />
+                }
+            </svg>
+            @foreach (var tick in _chart.XTicks)
+            {
+                <span class="x-tick @(tick.Position > 94 ? "end" : tick.Position < 6 ? "start" : "")" style="left:@Percent(tick.Position)">@tick.Label</span>
+            }
+        </div>
+        <details>
+            <summary>Show values</summary>
+            <div class="table-scroll">
+                <table>
+                    <thead>
+                        <tr>
+                            <th scope="col">@(Definition.IsMonthly ? "Month" : "Date")</th>
+                            @foreach (var name in _chart.Names)
+                            {
+                                <th scope="col">@name</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in _chart.Rows.Reverse())
+                        {
+                            <tr data-x="@Number(row.X)" data-y="@string.Join(' ', row.Ys.Select(y => y is { } v ? Number(v) : "-"))">
+                                <th scope="row">@Format.Period(Definition, row.Date)</th>
+                                @foreach (var value in row.Values)
+                                {
+                                    <td>@(value is { } v ? Format.Number(Definition, v) : "–")</td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </details>
+    </figure>
+}
+
+@code {
+    private ChartModel? _chart;
+
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<SeriesSnapshot> Series { get; set; } = [];
+    [Parameter, EditorRequired] public DateOnly Today { get; set; }
+    [Parameter, EditorRequired] public int Years { get; set; }
+
+    private SeriesDefinition Definition => Series[0].Definition;
+
+    protected override void OnParametersSet() => _chart = ChartModel.Create(
+        [.. Series.Select(s => new ChartLine(Series.Count > 1 ? s.Definition.Name : ColumnName(s), s.Stored.Observations))],
+        Today, Years, isStep: Definition == SeriesCatalog.DepositRate);
+
+    private static string ColumnName(SeriesSnapshot s) => s.Definition.Kind == ValueKind.Price ? s.Stored.Unit : s.Definition.Name;
+
+    private static string Number(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+
+    private static string Percent(double value) => Number(value) + "%";
+}
