@@ -76,6 +76,68 @@ public class DashboardTests
     }
 
     [Fact]
+    public void Summary_reports_new_inflation_figures()
+    {
+        var euroArea = Snapshot(SeriesCatalog.Inflation[0], "%",
+            [.. EcbSeriesSource.Parse(Sample.Read("ecb-inflation.csv"))], newestWasAdded: Now.AddDays(-2));
+
+        Assert.Equal("New inflation figures for Nov 2026: Euro area 3.7% (−0.3 pp).", Assert.Single(Summary(euroArea)));
+    }
+
+    [Fact]
+    public void Inflation_is_not_stale_while_waiting_for_the_late_january_figure()
+    {
+        string? Reason(DateTimeOffset now) => Freshness.StaleReason(
+            SeriesCatalog.Inflation[1], new StoredSeries("%", [new(new(2026, 12, 1), 3m)], null),
+            new SourceStatus(now, now, null), new TestTime(now).Clock());
+
+        // Eurostat's final January figure comes on 24 Feb 2027.
+        Assert.Null(Reason(new(2027, 2, 25, 6, 0, 0, TimeSpan.Zero)));
+        Assert.NotNull(Reason(new(2027, 3, 5, 6, 0, 0, TimeSpan.Zero)));
+    }
+
+    [Fact]
+    public void Changes_cover_the_last_step_and_the_chosen_period()
+    {
+        var brent = Snapshot(SeriesCatalog.Brent, "USD",
+            [new(new(2026, 11, 25), 80m), new(new(2026, 12, 18), 90m), new(new(2026, 12, 23), 95m), new(new(2026, 12, 24), 100m)]);
+        IEnumerable<string> Lines(string period) => ValueChanges.Lines(brent, Today, ChartPeriod.Find(period));
+
+        Assert.Equal(["+5.3% since 23 Dec 2026", "+11.1% since 18 Dec 2026"], Lines("1w"));
+        Assert.Equal(["+5.3% since 23 Dec 2026", "+25.0% since 25 Nov 2026"], Lines("1m"));
+    }
+
+    [Fact]
+    public void Changes_do_not_repeat_the_last_step_or_compare_a_value_with_itself()
+    {
+        var old = Snapshot(SeriesCatalog.Brent, "USD", [new(new(2026, 12, 1), 80m), new(new(2026, 12, 8), 100m)]);
+
+        Assert.Equal(["+25.0% since 1 Dec 2026"], ValueChanges.Lines(old, Today, ChartPeriod.Find("1w")));
+        Assert.Equal(["+25.0% since 1 Dec 2026"], ValueChanges.Lines(old, Today, ChartPeriod.Find("1y")));
+    }
+
+    [Fact]
+    public void Deposit_rate_shows_its_last_change_and_the_chosen_period()
+    {
+        var rate = Snapshot(SeriesCatalog.DepositRate, "%",
+            [new(new(2026, 6, 1), 2.25m), new(new(2026, 9, 1), 2.5m), new(new(2026, 12, 23), 2.75m), new(Today, 2.75m)]);
+
+        Assert.Equal(["+0.25 pp on 23 Dec 2026", "+0.50 pp since 1 Jun 2026"], ValueChanges.Lines(rate, Today, ChartPeriod.Find("6m")));
+    }
+
+    [Fact]
+    public void Long_chart_keeps_its_first_value_and_the_last_of_each_week()
+    {
+        // Every day for ten years. The period starts on Monday 26 Dec 2016, and that week ends on 1 Jan 2017.
+        var chart = ChartModel.Create(
+            [new("a", [.. Enumerable.Range(0, 4000).Select(i => new Observation(Today.AddDays(i - 3999), i))])],
+            Today, ChartPeriod.Find("10y"))!;
+
+        Assert.Equal([new(2016, 12, 26), new(2017, 1, 1), new(2017, 1, 8)], chart.Rows.Take(3).Select(r => r.Date));
+        Assert.Equal(Today, chart.Rows[^1].Date);
+    }
+
+    [Fact]
     public void Summary_puts_the_daily_euribor_rates_in_one_line()
     {
         var lines = Summary(

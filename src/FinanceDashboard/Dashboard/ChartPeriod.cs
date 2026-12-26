@@ -1,3 +1,5 @@
+using FinanceDashboard.Sources;
+
 namespace FinanceDashboard.Dashboard;
 
 /// <param name="Key">The value in the page address, such as <c>?period=1m</c>.</param>
@@ -24,6 +26,13 @@ public sealed record ChartPeriod(string Key, string Label, int Months, int Days 
     public ChartPeriod ForMonthlyValues => Months < OneYear.Months ? OneYear : this;
 
     public DateOnly Start(DateOnly today) => today.AddMonths(-Months).AddDays(-Days);
+
+    /// <summary>Starts with the value that was the newest when the period began, even if it is a little older.</summary>
+    public IReadOnlyList<Observation> Values(IReadOnlyList<Observation> observations, DateOnly today)
+    {
+        var start = Start(today);
+        return [.. observations.Skip(observations.Count(o => o.Date <= start) - 1)];
+    }
 
     public static ChartPeriod Find(string? key) => All.FirstOrDefault(p => p.Key == key) ?? Default;
 }

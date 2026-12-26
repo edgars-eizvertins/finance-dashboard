@@ -43,11 +43,17 @@ public sealed class SeriesCatalog
     private const int MonthlyMaxAge = 45;
     private const int DailyMaxAge = 7;
 
+    // The final January figure comes in late February, so December's can be 56 days old by then.
+    private const int InflationMaxAge = 60;
+
     public static readonly IReadOnlyList<SeriesDefinition> EuriborDaily =
         [DailyEuribor("3 months", "3m", "M03"), DailyEuribor("6 months", "6m", "M06"), DailyEuribor("12 months", "12m", "M12")];
 
     public static readonly IReadOnlyList<SeriesDefinition> EuriborMonthly =
         [MonthlyEuribor("3 months", "3m", "EURIBOR3MD_"), MonthlyEuribor("6 months", "6m", "EURIBOR6MD_"), MonthlyEuribor("12 months", "12m", "EURIBOR1YD_")];
+
+    public static readonly IReadOnlyList<SeriesDefinition> Inflation =
+        [YearlyInflation("Euro area", "euro-area", "U2"), YearlyInflation("Latvia", "latvia", "LV")];
 
     public static readonly SeriesDefinition DepositRate = new(
         "ecb-deposit-rate", "ECB deposit rate", ValueKind.Percent, Decimals: 2, SeriesSource.Ecb,
@@ -75,7 +81,7 @@ public sealed class SeriesCatalog
             throw new InvalidOperationException("watchlist.json lists the same Symbol twice.");
 
         WatchlistIsPlaceholder = watchlist.Value.Placeholder;
-        All = [.. EuriborDaily, .. EuriborMonthly, DepositRate, EurUsd, Brent, .. Watchlist];
+        All = [.. EuriborDaily, .. EuriborMonthly, .. Inflation, DepositRate, EurUsd, Brent, .. Watchlist];
     }
 
     public IReadOnlyList<SeriesDefinition> Watchlist { get; }
@@ -89,4 +95,9 @@ public sealed class SeriesCatalog
     private static SeriesDefinition MonthlyEuribor(string name, string id, string key) => new(
         $"euribor-{id}", name, ValueKind.Percent, Decimals: 3, SeriesSource.Ecb,
         $"FM/M.U2.EUR.RT.MM.{key}.HSTA", IsMonthly: true, MonthlyMaxAge);
+
+    // The older ICP dataset still answers, but it ends in December 2025.
+    private static SeriesDefinition YearlyInflation(string name, string id, string area) => new(
+        $"inflation-{id}", name, ValueKind.Percent, Decimals: 1, SeriesSource.Ecb,
+        $"HICP/M.{area}.N.000000.4D0.ANR", IsMonthly: true, InflationMaxAge);
 }

@@ -1,0 +1,12 @@
+<ul class="changes">
+    @foreach (var change in ValueChanges.Lines(Series, Today, Period))
+    {
+        <li>@change</li>
+    }
+</ul>
+
+@code {
+    [Parameter, EditorRequired] public SeriesSnapshot Series { get; set; } = null!;
+    [Parameter, EditorRequired] public DateOnly Today { get; set; }
+    [Parameter, EditorRequired] public ChartPeriod Period { get; set; } = null!;
+}

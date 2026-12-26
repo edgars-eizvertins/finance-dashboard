@@ -64,6 +64,22 @@ public sealed class PageTests : IDisposable
     }
 
     [Fact]
+    public async Task Rates_in_one_block_name_their_source_once()
+    {
+        foreach (var (series, value) in SeriesCatalog.Inflation.Zip([3.7m, 3.5m]))
+            _database.Store.SaveSeries(series.Id, new FetchedSeries("%", [new(new(2026, 10, 1), 3m), new(new(2026, 11, 1), value)]), Sample.SavedAt);
+
+        var html = await GetPage("/");
+        var block = html[html.IndexOf("id=\"inflation\"", StringComparison.Ordinal)..];
+        block = block[..block.IndexOf("</section>", StringComparison.Ordinal)];
+
+        Assert.Contains("3.7%", block);
+        Assert.Contains("3.5%", block);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(block, "ECB Data Portal"));
+        Assert.Contains("HICP.M.LV.N.000000.4D0.ANR", block);
+    }
+
+    [Fact]
     public async Task Health_check_answers() => Assert.Equal("ok", await GetPage("/healthz"));
 
     private async Task<string> GetPage(string url) => WebUtility.HtmlDecode(await _app.CreateClient().GetStringAsync(url));

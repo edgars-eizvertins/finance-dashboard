@@ -7,12 +7,7 @@
             <p class="value">@Format.Value(Series.Definition, latest.Value, Series.Stored.Unit)</p>
             <p class="date">@Format.Period(Series.Definition, latest.Date)</p>
         </div>
-        <ul class="changes">
-            @foreach (var change in Changes(latest))
-            {
-                <li>@change</li>
-            }
-        </ul>
+        <Changes Series="Series" Today="Today" Period="Period" />
     </div>
 }
 else
@@ -26,26 +21,6 @@ else
 
 @code {
     [Parameter, EditorRequired] public SeriesSnapshot Series { get; set; } = null!;
-
-    private IEnumerable<string> Changes(FinanceDashboard.Sources.Observation latest)
-    {
-        var definition = Series.Definition;
-        var observations = Series.Stored.Observations;
-        if (definition == SeriesCatalog.DepositRate)
-        {
-            if (WeeklySummary.LastChange(observations) is { } last)
-                yield return $"{Format.Change(definition, last.Before, latest.Value)} on {Format.Date(last.Date)}";
-            yield break;
-        }
-
-        if (Series.Previous is { } previous)
-            yield return Since(previous);
-        if (!definition.IsMonthly && WeeklySummary.WeekBefore(observations) is { } weekBefore && weekBefore.Date != Series.Previous?.Date)
-            yield return Since(weekBefore);
-        if (definition.Kind == ValueKind.Percent && WeeklySummary.LastUntil(observations, latest.Date.AddYears(-1)) is { } yearAgo)
-            yield return Since(yearAgo);
-
-        string Since(FinanceDashboard.Sources.Observation from) =>
-            $"{Format.Change(definition, from.Value, latest.Value)} since {Format.Period(definition, from.Date)}";
-    }
+    [Parameter, EditorRequired] public DateOnly Today { get; set; }
+    [Parameter, EditorRequired] public ChartPeriod Period { get; set; } = null!;
 }

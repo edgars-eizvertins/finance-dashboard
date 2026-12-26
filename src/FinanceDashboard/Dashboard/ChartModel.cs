@@ -29,7 +29,7 @@ public sealed class ChartModel
     /// <param name="isStep">The value holds until the next one, as with an official rate.</param>
     public static ChartModel? Create(IReadOnlyList<ChartLine> lines, DateOnly today, ChartPeriod period, bool isStep = false)
     {
-        var visible = lines.Select(l => Since(l.Observations, period.Start(today)))
+        var visible = lines.Select(l => period.Values(l.Observations, today))
             .Select(v => isStep ? ChangesOnly(v) : period.IsThinned ? Thin(v) : v)
             .ToList();
         var all = visible.SelectMany(v => v).ToList();
@@ -63,14 +63,11 @@ public sealed class ChartModel
         };
     }
 
-    /// <summary>Starts with the value that was the newest when the period began, even if it is a little older.</summary>
-    private static IReadOnlyList<Observation> Since(IReadOnlyList<Observation> observations, DateOnly start) =>
-        [.. observations.Skip(observations.Count(o => o.Date <= start) - 1)];
-
+    /// <summary>The first value, then the last value of each week from Monday to Sunday.</summary>
     private static IReadOnlyList<Observation> Thin(IReadOnlyList<Observation> observations) =>
         observations.Count < 300
             ? observations
-            : [.. observations.GroupBy(o => (o.Date.DayNumber - 1) / 7).Select(week => week.Last())];
+            : [.. observations.Take(1).Concat(observations.GroupBy(o => o.Date.DayNumber / 7).Select(week => week.Last())).Distinct()];
 
     /// <summary>The first value, every change after it, and the newest value.</summary>
     private static IReadOnlyList<Observation> ChangesOnly(IReadOnlyList<Observation> observations)

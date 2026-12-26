@@ -28,7 +28,8 @@ public static class WeeklySummary
         [
             .. fresh.Where(s => s.Definition == SeriesCatalog.DepositRate).Select(s => DepositRate(s, today)),
             .. DailyEuribor([.. fresh.Where(s => SeriesCatalog.EuriborDaily.Contains(s.Definition))]),
-            .. NewMonthlyEuribor([.. fresh.Where(s => s.Definition.IsMonthly)], now),
+            .. NewMonthly("Euribor averages", [.. fresh.Where(s => SeriesCatalog.EuriborMonthly.Contains(s.Definition))], now),
+            .. NewMonthly("inflation figures", [.. fresh.Where(s => SeriesCatalog.Inflation.Contains(s.Definition))], now),
             .. Moves([.. fresh.Where(s => s.Definition.Kind != ValueKind.Percent)]),
         ];
 
@@ -46,6 +47,7 @@ public static class WeeklySummary
     public static string FullName(SeriesDefinition definition) =>
         SeriesCatalog.EuriborMonthly.Contains(definition) ? $"Euribor {definition.Name}, monthly average"
         : SeriesCatalog.EuriborDaily.Contains(definition) ? $"Euribor {definition.Name}"
+        : SeriesCatalog.Inflation.Contains(definition) ? $"Inflation, {definition.Name}"
         : definition.Name;
 
     /// <summary>The last value at least a week before the newest one, unless a gap makes it much older.</summary>
@@ -94,10 +96,10 @@ public static class WeeklySummary
         }
     }
 
-    private static IEnumerable<string> NewMonthlyEuribor(IReadOnlyList<SeriesSnapshot> series, DateTimeOffset now) => series
+    private static IEnumerable<string> NewMonthly(string title, IReadOnlyList<SeriesSnapshot> series, DateTimeOffset now) => series
         .Where(s => s.Previous is not null && now - s.Stored.NewestWasAdded <= TimeSpan.FromDays(Days))
         .GroupBy(s => Format.Period(s.Definition, s.Latest!.Value.Date))
-        .Select(month => $"New Euribor averages for {month.Key}: " +
+        .Select(month => $"New {title} for {month.Key}: " +
                          $"{string.Join(", ", month.Select(s => ValueAndChange(s, s.Previous!.Value)))}.");
 
     private static string ValueAndChange(SeriesSnapshot s, Observation from) =>

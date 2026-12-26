@@ -77,12 +77,18 @@
     <section class="card" aria-labelledby="euribor">
         <h2 id="euribor">Euribor, daily</h2>
         <p class="hint">Each day's rate appears here one working day later, or more around holidays.</p>
-        <EuriborTiles Title="Euribor, daily, in percent" Series="[.. SeriesCatalog.EuriborDaily.Select(s => _data[s])]" Today="_data.Today" Period="_period" />
+        <SeriesTiles Title="Euribor, daily, in percent" Series="[.. SeriesCatalog.EuriborDaily.Select(s => _data[s])]" Today="_data.Today" Period="_period" />
         <details class="monthly">
             <summary>Show monthly averages</summary>
             <p class="hint">Each value is the average of a whole month. This chart shows at least 1 year.</p>
-            <EuriborTiles Title="Euribor, monthly averages in percent" Series="[.. SeriesCatalog.EuriborMonthly.Select(s => _data[s])]" Today="_data.Today" Period="_period.ForMonthlyValues" />
+            <SeriesTiles Title="Euribor, monthly averages in percent" Series="[.. SeriesCatalog.EuriborMonthly.Select(s => _data[s])]" Today="_data.Today" Period="_period.ForMonthlyValues" />
         </details>
+    </section>
+
+    <section class="card" aria-labelledby="inflation">
+        <h2 id="inflation">Inflation</h2>
+        <p class="hint">How much consumer prices rose in one year (HICP). The ECB aims for 2% in the euro area. This chart shows at least 1 year.</p>
+        <SeriesTiles Title="Inflation, yearly change in percent" Series="[.. SeriesCatalog.Inflation.Select(s => _data[s])]" Today="_data.Today" Period="_period.ForMonthlyValues" />
     </section>
 
     <div class="grid">

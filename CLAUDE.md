@@ -37,3 +37,7 @@ daily background update. `README.md` covers running, configuration and deploymen
 - Yahoo's `gmtoffset` is only today's offset. Use the exchange's time zone.
 - The ECB calendar leaves out "(Day 1)" or "(Day 2)" for some meetings. Go by the press conference.
 - The Fed's October 2027 meeting is strategy only, without a rate decision.
+- January's final inflation figure comes only in late February, so December's is not stale until then.
+
+Not covered by a test: the ECB's older `ICP` inflation dataset still answers, but it ends in December
+2025. Use `HICP`.

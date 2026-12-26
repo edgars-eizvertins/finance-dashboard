@@ -1,0 +1,42 @@
+@* Several series in one block: a short tile for each, then their sources and one shared chart. *@
+@inject LocalClock Clock
+
+<div class="tiles">
+    @foreach (var (series, index) in Series.Select((s, i) => (s, i)))
+    {
+        <div class="latest">
+            <div>
+                <h3><span class="key line-@(index + 1)"></span>@series.Definition.Name</h3>
+                <p class="value">@(series.Latest is { } value ? Format.Value(series.Definition, value.Value, series.Stored.Unit) : "–")</p>
+            </div>
+            @if (series.Latest is { } latest)
+            {
+                <div>
+                    <p class="date">@Format.Period(series.Definition, latest.Date)</p>
+                    <Changes Series="series" Today="Today" Period="Period" />
+                </div>
+            }
+        </div>
+    }
+</div>
+@foreach (var stale in Series.Where(s => s.StaleReason is not null).GroupBy(s => s.StaleReason))
+{
+    <StaleNote Reason="@(stale.Count() == Series.Count ? stale.Key : $"{string.Join(", ", stale.Select(s => s.Definition.Name))}: {stale.Key}")" />
+}
+<p class="source">
+    Source: @Series[0].Definition.SourceName
+    (@foreach (var (series, index) in Series.Select((s, i) => (s, i)))
+    {
+        @(index > 0 ? ", " : "")<a href="@series.Definition.SourceUrl">@series.Definition.Name</a>
+    })@(Series.Min(s => s.Status?.LastSuccess) is { } oldest ? $", read {Format.Time(Clock.ToLocal(oldest))}" : "")
+</p>
+<Chart Title="@Title" Series="Series" Today="Today" Period="Period" />
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+
+    /// <summary>All from one source, because the block names it once.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<SeriesSnapshot> Series { get; set; } = [];
+    [Parameter, EditorRequired] public DateOnly Today { get; set; }
+    [Parameter, EditorRequired] public ChartPeriod Period { get; set; } = null!;
+}

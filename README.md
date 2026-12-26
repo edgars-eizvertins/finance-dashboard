@@ -1,9 +1,9 @@
 # Finance dashboard
 
-One page with the numbers I follow: Euribor, the ECB deposit rate, EUR/USD, Brent oil, a watchlist
-of funds or stocks, and the coming central bank and inflation dates. It starts with a short "what
+One page with the numbers I follow: Euribor, inflation, the ECB deposit rate, EUR/USD, Brent oil, a
+watchlist of funds or stocks, and the coming central bank and inflation dates. It starts with a short "what
 changed this week", made by plain rules from the stored data. The charts show one month, and buttons
-switch them to any period from one week to ten years.
+switch them to any period from one week to ten years. Monthly figures always show at least a year.
 
 Information only. It gives no buy or sell signals and no investment advice.
 
@@ -32,11 +32,12 @@ Run the tests with `dotnet test`. They use saved sample answers and need no netw
 |---|---|---|
 | Euribor 3, 6 and 12 months, daily | Deutsche Bundesbank API | A day's rate appears on the next working day at about 11:00 in Riga. |
 | Euribor 3, 6 and 12 months, monthly averages | ECB Data Portal | A month appears early in the next one. |
+| Inflation in the euro area and Latvia (HICP, yearly change) | ECB Data Portal | Monthly, from Eurostat. |
 | ECB deposit rate, EUR/USD | ECB Data Portal | Daily. |
 | Brent oil, watchlist | Yahoo Finance chart endpoint | Daily closes. **Unofficial**: it can break at any time. |
 | ECB rate decisions | ECB meeting calendar | The day with the press conference. |
 | Fed rate decisions | Fed FOMC calendar | The last day of each meeting. Strategy-only meetings are left out. |
-| Euro area inflation | Eurostat release calendar | First estimate and final figure. |
+| Euro area inflation dates | Eurostat release calendar | First estimate and final figure. |
 
 - **Updates** run once a day, at 07:00 and for daily Euribor at 12:00. A failed source is tried again every two hours. The page only
   reads the database, so opening it never calls a source.

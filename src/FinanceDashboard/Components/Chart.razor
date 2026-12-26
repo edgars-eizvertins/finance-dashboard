@@ -24,7 +24,7 @@ else
             </svg>
             @foreach (var tick in _chart.XTicks)
             {
-                <span class="x-tick @(tick.Position > 94 ? "end" : tick.Position < 6 ? "start" : "")" style="left:@Percent(tick.Position)">@tick.Label</span>
+                <span class="x-tick" style="left:@Percent(tick.Position)">@tick.Label</span>
             }
         </div>
         <details>
