@@ -5,16 +5,12 @@ namespace FinanceDashboard.Sources;
 /// <summary>Reads series from the ECB Data Portal, which is free and needs no key.</summary>
 public sealed class EcbSeriesSource(HttpClient http, TimeProvider time) : ISeriesSource
 {
-    private const int YearsOfHistory = 10;
-
     public SeriesSource Kind => SeriesSource.Ecb;
 
     public async Task<FetchedSeries> FetchAsync(string sourceKey, CancellationToken cancellationToken)
     {
-        // One month more than the longest chart, so that the chart starts at its left edge.
-        var from = time.GetUtcNow().AddYears(-YearsOfHistory).AddMonths(-1);
         var url = $"https://data-api.ecb.europa.eu/service/data/{sourceKey}" +
-                  $"?format=csvdata&detail=dataonly&startPeriod={from:yyyy-MM-dd}";
+                  $"?format=csvdata&detail=dataonly&startPeriod={History.Start(time):yyyy-MM-dd}";
 
         var observations = Parse(await http.GetStringAsync(url, cancellationToken));
         return new FetchedSeries(sourceKey.StartsWith("EXR/", StringComparison.Ordinal) ? "USD" : "%", observations);

@@ -21,8 +21,8 @@ public class DashboardTests
         Assert.NotNull(Reason(SeriesCatalog.Brent, Today.AddDays(-8)));
 
         // The November average is the newest there can be in late December.
-        Assert.Null(Reason(SeriesCatalog.Euribor3M, new DateOnly(2026, 11, 1)));
-        Assert.NotNull(Reason(SeriesCatalog.Euribor3M, new DateOnly(2026, 10, 1)));
+        Assert.Null(Reason(SeriesCatalog.EuriborMonthly[0], new DateOnly(2026, 11, 1)));
+        Assert.NotNull(Reason(SeriesCatalog.EuriborMonthly[0], new DateOnly(2026, 10, 1)));
     }
 
     [Fact]
@@ -64,16 +64,25 @@ public class DashboardTests
     }
 
     [Fact]
-    public void Summary_mentions_a_euribor_average_only_when_it_arrived_this_week()
+    public void Summary_mentions_a_monthly_average_only_when_it_arrived_this_week()
     {
         Observation[] values = [new(new(2026, 10, 1), 2.635m), new(new(2026, 11, 1), 2.787m)];
+        var monthly = SeriesCatalog.EuriborMonthly[0];
 
         Assert.Equal("New Euribor averages for Nov 2026: 3 months 2.787% (+0.152 pp).",
-            Assert.Single(Summary(Snapshot(SeriesCatalog.Euribor3M, "%", values, newestWasAdded: Now.AddDays(-2)))));
-        Assert.Equal("No new Euribor monthly average. The newest is for Nov 2026.",
-            Assert.Single(Summary(Snapshot(SeriesCatalog.Euribor3M, "%", values, newestWasAdded: Now.AddDays(-9)))));
-        Assert.Equal("No new Euribor monthly average. The newest is for Nov 2026.",
-            Assert.Single(Summary(Snapshot(SeriesCatalog.Euribor3M, "%", values, newestWasAdded: null))));
+            Assert.Single(Summary(Snapshot(monthly, "%", values, newestWasAdded: Now.AddDays(-2)))));
+        Assert.Empty(Summary(Snapshot(monthly, "%", values, newestWasAdded: Now.AddDays(-9))));
+        Assert.Empty(Summary(Snapshot(monthly, "%", values, newestWasAdded: null)));
+    }
+
+    [Fact]
+    public void Summary_puts_the_daily_euribor_rates_in_one_line()
+    {
+        var lines = Summary(
+            Snapshot(SeriesCatalog.EuriborDaily[0], "%", [.. BundesbankSeriesSource.Parse(Sample.Read("bundesbank-euribor-3m.csv"))]),
+            Snapshot(SeriesCatalog.EuriborDaily[2], "%", [new(new(2026, 12, 15), 3.306m), new(new(2026, 12, 22), 3.352m)]));
+
+        Assert.Equal(["Euribor (15 Dec to 22 Dec): 3 months 2.939% (−0.002 pp), 12 months 3.352% (+0.046 pp)."], lines);
     }
 
     [Fact]

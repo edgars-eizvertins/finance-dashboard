@@ -40,15 +40,10 @@ else
 
         if (Series.Previous is { } previous)
             yield return Since(previous);
-        if (definition.IsMonthly)
-        {
-            if (observations.FirstOrDefault(o => o.Date == latest.Date.AddYears(-1)) is { Date.Year: > 1 } yearAgo)
-                yield return Since(yearAgo);
-        }
-        else if (WeeklySummary.WeekBefore(observations) is { } weekBefore && weekBefore.Date != Series.Previous?.Date)
-        {
+        if (!definition.IsMonthly && WeeklySummary.WeekBefore(observations) is { } weekBefore && weekBefore.Date != Series.Previous?.Date)
             yield return Since(weekBefore);
-        }
+        if (definition.Kind == ValueKind.Percent && WeeklySummary.LastUntil(observations, latest.Date.AddYears(-1)) is { } yearAgo)
+            yield return Since(yearAgo);
 
         string Since(FinanceDashboard.Sources.Observation from) =>
             $"{Format.Change(definition, from.Value, latest.Value)} since {Format.Period(definition, from.Date)}";

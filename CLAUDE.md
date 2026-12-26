@@ -24,7 +24,8 @@ daily background update. `README.md` covers running, configuration and deploymen
   stale. A missing day stays missing.
 - **Information only**: no buy or sell signals, no advice, and no guessed reasons for a move.
 - **No personal financial figures in git**: no amounts, holdings or loan details.
-- **Do not get around a site that refuses automatic requests**, and do not scrape daily Euribor.
+- **Do not get around a site that refuses automatic requests.** Daily Euribor comes only from the
+  Bundesbank API, never scraped from a website, and is for non-commercial use.
 - Requests to Yahoo stay at one per symbol a day. Only `YahooSeriesSource` may know about Yahoo.
 - No CDN, chart library or client framework. The charts are SVG from the server plus `chart.js`.
 - The Dockerfile's runtime stage must not use `RUN`, so that arm64 builds without emulation.

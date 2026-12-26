@@ -32,6 +32,7 @@ builder.Services.AddSingleton(_ =>
     return http;
 });
 builder.Services.AddSingleton<ISeriesSource, EcbSeriesSource>();
+builder.Services.AddSingleton<ISeriesSource, BundesbankSeriesSource>();
 builder.Services.AddSingleton<ISeriesSource, YahooSeriesSource>();
 builder.Services.AddSingleton<ICalendarSource, EcbCalendarSource>();
 builder.Services.AddSingleton<ICalendarSource, FedCalendarSource>();

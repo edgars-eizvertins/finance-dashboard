@@ -4,25 +4,35 @@ namespace FinanceDashboard;
 
 public enum ValueKind { Percent, ExchangeRate, Price }
 
-public enum SeriesSource { Ecb, Yahoo }
+public enum SeriesSource { Ecb, Bundesbank, Yahoo }
 
-/// <param name="SourceKey">What the source calls the series: an ECB series key or a ticker symbol.</param>
+/// <param name="Decimals">How many decimals the page shows.</param>
+/// <param name="SourceKey">What the source calls the series: a series key or a ticker symbol.</param>
 /// <param name="IsMonthly">The date is the first day of the month that the value covers.</param>
 /// <param name="MaxAgeDays">Days after the end of the covered period before the value counts as old.</param>
 public sealed record SeriesDefinition(
     string Id,
     string Name,
     ValueKind Kind,
+    int Decimals,
     SeriesSource Source,
     string SourceKey,
     bool IsMonthly,
     int MaxAgeDays)
 {
-    public string SourceName => Source == SeriesSource.Ecb ? "ECB Data Portal" : "Yahoo Finance (unofficial)";
+    public string SourceName => Source switch
+    {
+        SeriesSource.Ecb => "ECB Data Portal",
+        SeriesSource.Bundesbank => "Deutsche Bundesbank",
+        _ => "Yahoo Finance (unofficial)",
+    };
 
-    public string SourceUrl => Source == SeriesSource.Ecb
-        ? $"https://data.ecb.europa.eu/data/datasets/{SourceKey.Split('/')[0]}/{SourceKey.Replace('/', '.')}"
-        : $"https://finance.yahoo.com/quote/{Uri.EscapeDataString(SourceKey)}";
+    public string SourceUrl => Source switch
+    {
+        SeriesSource.Ecb => $"https://data.ecb.europa.eu/data/datasets/{SourceKey.Split('/')[0]}/{SourceKey.Replace('/', '.')}",
+        SeriesSource.Bundesbank => $"https://statistiken.bundesbank.de/statistiken-en/timeseries/{SourceKey}",
+        _ => $"https://finance.yahoo.com/quote/{Uri.EscapeDataString(SourceKey)}",
+    };
 }
 
 /// <summary>Everything the dashboard tracks: the fixed series plus the configured watchlist.</summary>
@@ -33,20 +43,22 @@ public sealed class SeriesCatalog
     private const int MonthlyMaxAge = 45;
     private const int DailyMaxAge = 7;
 
-    public static readonly SeriesDefinition Euribor3M = Euribor("3 months", "3m", "EURIBOR3MD_");
-    public static readonly SeriesDefinition Euribor6M = Euribor("6 months", "6m", "EURIBOR6MD_");
-    public static readonly SeriesDefinition Euribor12M = Euribor("12 months", "12m", "EURIBOR1YD_");
+    public static readonly IReadOnlyList<SeriesDefinition> EuriborDaily =
+        [DailyEuribor("3 months", "3m", "M03"), DailyEuribor("6 months", "6m", "M06"), DailyEuribor("12 months", "12m", "M12")];
+
+    public static readonly IReadOnlyList<SeriesDefinition> EuriborMonthly =
+        [MonthlyEuribor("3 months", "3m", "EURIBOR3MD_"), MonthlyEuribor("6 months", "6m", "EURIBOR6MD_"), MonthlyEuribor("12 months", "12m", "EURIBOR1YD_")];
 
     public static readonly SeriesDefinition DepositRate = new(
-        "ecb-deposit-rate", "ECB deposit rate", ValueKind.Percent, SeriesSource.Ecb,
+        "ecb-deposit-rate", "ECB deposit rate", ValueKind.Percent, Decimals: 2, SeriesSource.Ecb,
         "FM/D.U2.EUR.4F.KR.DFR.LEV", IsMonthly: false, DailyMaxAge);
 
     public static readonly SeriesDefinition EurUsd = new(
-        "eur-usd", "EUR/USD", ValueKind.ExchangeRate, SeriesSource.Ecb,
+        "eur-usd", "EUR/USD", ValueKind.ExchangeRate, Decimals: 4, SeriesSource.Ecb,
         "EXR/D.USD.EUR.SP00.A", IsMonthly: false, DailyMaxAge);
 
     public static readonly SeriesDefinition Brent = new(
-        "brent", "Brent oil", ValueKind.Price, SeriesSource.Yahoo,
+        "brent", "Brent oil", ValueKind.Price, Decimals: 2, SeriesSource.Yahoo,
         "BZ=F", IsMonthly: false, DailyMaxAge);
 
     public SeriesCatalog(IOptions<WatchlistOptions> watchlist)
@@ -54,7 +66,7 @@ public sealed class SeriesCatalog
         Watchlist = [.. watchlist.Value.Items.Select(item => new SeriesDefinition(
             $"watch-{item.Symbol.Trim().ToUpperInvariant()}",
             string.IsNullOrWhiteSpace(item.Name) ? item.Symbol : item.Name,
-            ValueKind.Price, SeriesSource.Yahoo, item.Symbol.Trim().ToUpperInvariant(),
+            ValueKind.Price, Decimals: 2, SeriesSource.Yahoo, item.Symbol.Trim().ToUpperInvariant(),
             IsMonthly: false, DailyMaxAge))];
 
         if (Watchlist.Any(s => s.SourceKey.Length == 0))
@@ -63,14 +75,18 @@ public sealed class SeriesCatalog
             throw new InvalidOperationException("watchlist.json lists the same Symbol twice.");
 
         WatchlistIsPlaceholder = watchlist.Value.Placeholder;
-        All = [Euribor3M, Euribor6M, Euribor12M, DepositRate, EurUsd, Brent, .. Watchlist];
+        All = [.. EuriborDaily, .. EuriborMonthly, DepositRate, EurUsd, Brent, .. Watchlist];
     }
 
     public IReadOnlyList<SeriesDefinition> Watchlist { get; }
     public bool WatchlistIsPlaceholder { get; }
     public IReadOnlyList<SeriesDefinition> All { get; }
 
-    private static SeriesDefinition Euribor(string name, string id, string key) => new(
-        $"euribor-{id}", name, ValueKind.Percent, SeriesSource.Ecb,
+    private static SeriesDefinition DailyEuribor(string name, string id, string key) => new(
+        $"euribor-daily-{id}", name, ValueKind.Percent, Decimals: 3, SeriesSource.Bundesbank,
+        $"BBIG1/D.D0.EUR.MMKT.EURIBOR.{key}.BID._Z", IsMonthly: false, DailyMaxAge);
+
+    private static SeriesDefinition MonthlyEuribor(string name, string id, string key) => new(
+        $"euribor-{id}", name, ValueKind.Percent, Decimals: 3, SeriesSource.Ecb,
         $"FM/M.U2.EUR.RT.MM.{key}.HSTA", IsMonthly: true, MonthlyMaxAge);
 }

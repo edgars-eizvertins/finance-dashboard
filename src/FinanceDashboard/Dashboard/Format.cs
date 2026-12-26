@@ -14,19 +14,13 @@ public static class Format
         _ => Number(series, value),
     };
 
-    public static string Number(SeriesDefinition series, decimal value) => value.ToString(series.Kind switch
-    {
-        ValueKind.Percent when series.IsMonthly => "0.000",
-        ValueKind.ExchangeRate => "0.0000",
-        ValueKind.Price => "#,0.00",
-        _ => "0.00",
-    }, Culture);
+    public static string Number(SeriesDefinition series, decimal value) => value.ToString("#,0." + new string('0', series.Decimals), Culture);
 
     /// <summary>Rates change by percentage points, everything else by percent.</summary>
     public static string Change(SeriesDefinition series, decimal from, decimal to)
     {
         if (series.Kind == ValueKind.Percent)
-            return Signed(to - from, series.IsMonthly ? "0.000" : "0.00") + " pp";
+            return Signed(to - from, "0." + new string('0', series.Decimals)) + " pp";
         return from == 0 ? "n/a" : Signed((to / from - 1) * 100, "0.0") + "%";
     }
 

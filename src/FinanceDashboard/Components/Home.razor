@@ -69,23 +69,19 @@
         }
         @if (_years > 1)
         {
-            <span class="hint">Daily prices are drawn as the last value of each week.</span>
+            <span class="hint">Daily values are drawn as the last value of each week.</span>
         }
     </nav>
 
     <section class="card" aria-labelledby="euribor">
-        <h2 id="euribor">Euribor, monthly averages</h2>
-        <p class="hint">Each value is the average of a whole month, not the daily rate that a loan contract may use.</p>
-        <div class="tiles">
-            @foreach (var (series, index) in Euribor.Select((s, i) => (_data[s], i)))
-            {
-                <div>
-                    <h3><span class="key line-@(index + 1)"></span>@series.Definition.Name</h3>
-                    <LatestValue Series="series" />
-                </div>
-            }
-        </div>
-        <Chart Title="Euribor, monthly averages in percent" Series="[.. Euribor.Select(s => _data[s])]" Today="_data.Today" Years="_years" />
+        <h2 id="euribor">Euribor, daily</h2>
+        <p class="hint">Each day's rate appears here one working day later, or more around holidays.</p>
+        <EuriborTiles Title="Euribor, daily, in percent" Series="[.. SeriesCatalog.EuriborDaily.Select(s => _data[s])]" Today="_data.Today" Years="_years" />
+        <details class="monthly">
+            <summary>Show monthly averages</summary>
+            <p class="hint">Each value is the average of a whole month.</p>
+            <EuriborTiles Title="Euribor, monthly averages in percent" Series="[.. SeriesCatalog.EuriborMonthly.Select(s => _data[s])]" Today="_data.Today" Years="_years" />
+        </details>
     </section>
 
     <div class="grid">
@@ -118,8 +114,6 @@
 @code {
     private const int EventsShown = 6;
     private static readonly int[] Ranges = [1, 5, 10];
-    private static readonly SeriesDefinition[] Euribor =
-        [SeriesCatalog.Euribor3M, SeriesCatalog.Euribor6M, SeriesCatalog.Euribor12M];
 
     private DashboardSnapshot _data = null!;
     private int _years;

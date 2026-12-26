@@ -29,14 +29,15 @@ Run the tests with `dotnet test`. They use saved sample answers and need no netw
 
 | Data | Source | Notes |
 |---|---|---|
-| Euribor 3, 6 and 12 months | ECB Data Portal | **Monthly averages**, not the daily rate. A month appears early in the next one. |
+| Euribor 3, 6 and 12 months, daily | Deutsche Bundesbank API | A day's rate appears on the next working day at about 11:00 in Riga. |
+| Euribor 3, 6 and 12 months, monthly averages | ECB Data Portal | A month appears early in the next one. |
 | ECB deposit rate, EUR/USD | ECB Data Portal | Daily. |
 | Brent oil, watchlist | Yahoo Finance chart endpoint | Daily closes. **Unofficial**: it can break at any time. |
 | ECB rate decisions | ECB meeting calendar | The day with the press conference. |
 | Fed rate decisions | Fed FOMC calendar | The last day of each meeting. Strategy-only meetings are left out. |
 | Euro area inflation | Eurostat release calendar | First estimate and final figure. |
 
-- **Updates** run once a day at 07:00. A failed source is tried again every two hours. The page only
+- **Updates** run once a day, at 07:00 and for daily Euribor at 12:00. A failed source is tried again every two hours. The page only
   reads the database, so opening it never calls a source.
 - **Stale** means that the last update failed, that there was no update for three days, or that the
   newest value is older than expected. The last stored value stays on the page. Nothing is estimated
@@ -44,7 +45,8 @@ Run the tests with `dotnet test`. They use saved sample answers and need no netw
 - **Brent** is the nearest futures contract. When the source moves to the next contract, about once a
   month, the price can shift without a market move.
 - **US inflation dates** are missing: the official BLS site refuses automatic requests.
-- **Daily Euribor** is missing on purpose: it belongs to EMMI, and redistributing it needs a licence.
+- **Daily Euribor** belongs to EMMI. The Bundesbank publishes it with a delay for free, but commercial use
+  needs a licence from EMMI, and the Bundesbank may stop publishing it. The monthly averages do not depend on it.
 - The data is for personal use. Check the licences before showing it to anyone else.
 
 ## Configuration
@@ -61,6 +63,7 @@ variable such as `Dashboard__DailyUpdateTime=06:30` overrides them.
 | `DatabasePath` | `data/finance.db` | SQLite file. In Docker: `/data/finance.db`, on a volume. |
 | `TimeZone` | `Europe/Riga` | Decides what "today" is and when the update runs. |
 | `DailyUpdateTime` | `07:00` | Late enough for the US close of the day before. |
+| `EuriborUpdateTime` | `12:00` | Daily Euribor only: late enough for the Bundesbank's morning update. |
 
 **Docker Compose** reads these from the environment or from a `.env` file beside `compose.yaml`:
 

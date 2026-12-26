@@ -25,9 +25,10 @@ public sealed class Updater(
 
     private async Task UpdateSeriesAsync(ISeriesSource source, CancellationToken cancellationToken)
     {
+        var updateTime = source.Kind == SeriesSource.Bundesbank ? options.Value.EuriborUpdateTime : options.Value.DailyUpdateTime;
         foreach (var series in catalog.All.Where(s => s.Source == source.Kind))
         {
-            await UpdateAsync(series.Id, async () =>
+            await UpdateAsync(series.Id, updateTime, async () =>
                 store.SaveSeries(series.Id, await source.FetchAsync(series.SourceKey, cancellationToken), clock.Now),
                 cancellationToken);
         }
@@ -37,7 +38,7 @@ public sealed class Updater(
     {
         foreach (var calendar in calendarSources)
         {
-            await UpdateAsync(calendar.Id, async () =>
+            await UpdateAsync(calendar.Id, options.Value.DailyUpdateTime, async () =>
             {
                 var today = clock.Today;
                 store.SaveEvents(calendar.Id, await calendar.FetchAsync(today, cancellationToken), today, clock.Now);
@@ -45,9 +46,9 @@ public sealed class Updater(
         }
     }
 
-    private async Task UpdateAsync(string sourceId, Func<Task> update, CancellationToken cancellationToken)
+    private async Task UpdateAsync(string sourceId, TimeOnly updateTime, Func<Task> update, CancellationToken cancellationToken)
     {
-        if (!IsDue(store.GetStatus(sourceId)))
+        if (!IsDue(store.GetStatus(sourceId), updateTime))
             return;
 
         try
@@ -63,14 +64,14 @@ public sealed class Updater(
         }
     }
 
-    private bool IsDue(SourceStatus? status)
+    private bool IsDue(SourceStatus? status, TimeOnly updateTime)
     {
         if (status is null)
             return true;
 
         var now = clock.Now;
-        var today = clock.AtLocal(clock.Today, options.Value.DailyUpdateTime);
-        var lastSlot = now >= today ? today : clock.AtLocal(clock.Today.AddDays(-1), options.Value.DailyUpdateTime);
+        var today = clock.AtLocal(clock.Today, updateTime);
+        var lastSlot = now >= today ? today : clock.AtLocal(clock.Today.AddDays(-1), updateTime);
 
         if (status.LastError is null)
             return status.LastSuccess < lastSlot;

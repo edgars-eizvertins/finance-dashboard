@@ -42,6 +42,27 @@ public class SeriesSourceTests
         Assert.Throws<FormatException>(() => EcbSeriesSource.Parse(answer));
 
     [Fact]
+    public void Bundesbank_daily_rates_are_read_without_the_weekend()
+    {
+        var observations = BundesbankSeriesSource.Parse(Sample.Read("bundesbank-euribor-3m.csv"));
+
+        Assert.Equal(
+            [
+                new(Day(12, 15), 2.941m), new(Day(12, 16), 2.951m), new(Day(12, 17), 2.932m),
+                new(Day(12, 18), 2.931m), new(Day(12, 21), 2.915m), new(Day(12, 22), 2.939m),
+            ],
+            observations);
+    }
+
+    [Fact]
+    public void Bundesbank_negative_rate_is_read_and_an_answer_without_values_is_an_error()
+    {
+        Assert.Equal([new Observation(new(2016, 12, 1), -0.313m)], BundesbankSeriesSource.Parse("x;y;\r\n2016-12-01;-0,313;\r\n"));
+        Assert.Throws<FormatException>(() => BundesbankSeriesSource.Parse("2026-12-20;.;Kein Wert vorhanden\n"));
+        Assert.Throws<FormatException>(() => BundesbankSeriesSource.Parse("<html></html>"));
+    }
+
+    [Fact]
     public void Yahoo_days_without_a_price_are_left_out()
     {
         var series = YahooSeriesSource.Parse(Sample.Read("yahoo-vwce.json"), "VWCE.DE", Sample.SavedAt);

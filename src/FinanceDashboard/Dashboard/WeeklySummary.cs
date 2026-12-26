@@ -27,7 +27,8 @@ public static class WeeklySummary
         List<string> lines =
         [
             .. fresh.Where(s => s.Definition == SeriesCatalog.DepositRate).Select(s => DepositRate(s, today)),
-            .. Euribor([.. fresh.Where(s => s.Definition.IsMonthly)], now),
+            .. DailyEuribor([.. fresh.Where(s => SeriesCatalog.EuriborDaily.Contains(s.Definition))]),
+            .. NewMonthlyEuribor([.. fresh.Where(s => s.Definition.IsMonthly)], now),
             .. Moves([.. fresh.Where(s => s.Definition.Kind != ValueKind.Percent)]),
         ];
 
@@ -43,15 +44,17 @@ public static class WeeklySummary
     }
 
     public static string FullName(SeriesDefinition definition) =>
-        definition.IsMonthly ? $"Euribor {definition.Name}" : definition.Name;
+        SeriesCatalog.EuriborMonthly.Contains(definition) ? $"Euribor {definition.Name}, monthly average"
+        : SeriesCatalog.EuriborDaily.Contains(definition) ? $"Euribor {definition.Name}"
+        : definition.Name;
 
     /// <summary>The last value at least a week before the newest one, unless a gap makes it much older.</summary>
-    public static Observation? WeekBefore(IReadOnlyList<Observation> observations)
-    {
-        if (observations.Count == 0)
-            return null;
+    public static Observation? WeekBefore(IReadOnlyList<Observation> observations) =>
+        observations.Count == 0 ? null : LastUntil(observations, observations[^1].Date.AddDays(-Days));
 
-        var target = observations[^1].Date.AddDays(-Days);
+    /// <summary>The value on the target day or up to a week before it.</summary>
+    public static Observation? LastUntil(IReadOnlyList<Observation> observations, DateOnly target)
+    {
         var index = observations.Count - 1;
         while (index >= 0 && observations[index].Date > target)
             index--;
@@ -80,26 +83,26 @@ public static class WeeklySummary
             : $"The ECB deposit rate did not change. It is {value}.";
     }
 
-    private static IEnumerable<string> Euribor(IReadOnlyList<SeriesSnapshot> series, DateTimeOffset now)
+    private static IEnumerable<string> DailyEuribor(IReadOnlyList<SeriesSnapshot> series)
     {
-        if (series.Count == 0)
-            yield break;
-
-        var added = series.Where(s => s.Previous is not null && now - s.Stored.NewestWasAdded <= TimeSpan.FromDays(Days)).ToList();
-        foreach (var month in added.GroupBy(s => s.Latest!.Value.Date))
+        var moves = series.Where(s => WeekBefore(s.Stored.Observations) is not null)
+            .GroupBy(s => (From: WeekBefore(s.Stored.Observations)!.Value.Date, To: s.Latest!.Value.Date));
+        foreach (var period in moves)
         {
-            var values = month.Select(s =>
-                $"{s.Definition.Name} {Format.Value(s.Definition, s.Latest!.Value.Value, s.Stored.Unit)} " +
-                $"({Format.Change(s.Definition, s.Previous!.Value.Value, s.Latest!.Value.Value)})");
-            yield return $"New Euribor averages for {Format.Period(series[0].Definition, month.Key)}: {string.Join(", ", values)}.";
-        }
-
-        if (added.Count == 0)
-        {
-            var newest = series.Max(s => s.Latest!.Value.Date);
-            yield return $"No new Euribor monthly average. The newest is for {Format.Period(series[0].Definition, newest)}.";
+            var values = period.Select(s => ValueAndChange(s, WeekBefore(s.Stored.Observations)!.Value));
+            yield return $"Euribor ({Format.ShortDate(period.Key.From)} to {Format.ShortDate(period.Key.To)}): {string.Join(", ", values)}.";
         }
     }
+
+    private static IEnumerable<string> NewMonthlyEuribor(IReadOnlyList<SeriesSnapshot> series, DateTimeOffset now) => series
+        .Where(s => s.Previous is not null && now - s.Stored.NewestWasAdded <= TimeSpan.FromDays(Days))
+        .GroupBy(s => Format.Period(s.Definition, s.Latest!.Value.Date))
+        .Select(month => $"New Euribor averages for {month.Key}: " +
+                         $"{string.Join(", ", month.Select(s => ValueAndChange(s, s.Previous!.Value)))}.");
+
+    private static string ValueAndChange(SeriesSnapshot s, Observation from) =>
+        $"{s.Definition.Name} {Format.Value(s.Definition, s.Latest!.Value.Value, s.Stored.Unit)} " +
+        $"({Format.Change(s.Definition, from.Value, s.Latest!.Value.Value)})";
 
     private static IEnumerable<string> Moves(IReadOnlyList<SeriesSnapshot> series)
     {

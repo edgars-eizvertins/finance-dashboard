@@ -11,6 +11,7 @@ public sealed class UpdaterTests : IDisposable
     private readonly TestDatabase _database = new();
     private readonly TestTime _time = new(Sample.SavedAt);
     private readonly FakeSeriesSource _ecb = new(SeriesSource.Ecb);
+    private readonly FakeSeriesSource _bundesbank = new(SeriesSource.Bundesbank);
     private readonly FakeSeriesSource _yahoo = new(SeriesSource.Yahoo);
     private readonly FakeCalendarSource _calendar = new();
     private readonly Updater _updater;
@@ -18,7 +19,7 @@ public sealed class UpdaterTests : IDisposable
     public UpdaterTests()
     {
         var catalog = new SeriesCatalog(Options.Create(new WatchlistOptions()));
-        _updater = new Updater(catalog, [_ecb, _yahoo], [_calendar], _database.Store, _time.Clock(),
+        _updater = new Updater(catalog, [_ecb, _bundesbank, _yahoo], [_calendar], _database.Store, _time.Clock(),
             Options.Create(new DashboardOptions()), NullLogger<Updater>.Instance);
     }
 
@@ -65,6 +66,12 @@ public sealed class UpdaterTests : IDisposable
         _time.Now = new DateTimeOffset(2026, 12, 27, 5, 0, 0, TimeSpan.Zero); // 07:00 in Riga
         await Update();
         await Update();
+        Assert.Equal(2, _yahoo.Requests);
+
+        Assert.Equal(1, _bundesbank.Requests); // Daily Euribor is published later in the morning.
+        _time.Now = new DateTimeOffset(2026, 12, 27, 10, 0, 0, TimeSpan.Zero); // 12:00 in Riga
+        await Update();
+        Assert.Equal(2, _bundesbank.Requests);
         Assert.Equal(2, _yahoo.Requests);
     }
 

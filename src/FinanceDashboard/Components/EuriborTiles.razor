@@ -1,0 +1,17 @@
+<div class="tiles">
+    @foreach (var (series, index) in Series.Select((s, i) => (s, i)))
+    {
+        <div>
+            <h3><span class="key line-@(index + 1)"></span>@series.Definition.Name</h3>
+            <LatestValue Series="series" />
+        </div>
+    }
+</div>
+<Chart Title="@Title" Series="Series" Today="Today" Years="Years" />
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<SeriesSnapshot> Series { get; set; } = [];
+    [Parameter, EditorRequired] public DateOnly Today { get; set; }
+    [Parameter, EditorRequired] public int Years { get; set; }
+}

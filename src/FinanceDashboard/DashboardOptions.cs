@@ -8,6 +8,9 @@ public sealed class DashboardOptions
     public string TimeZone { get; set; } = "Europe/Riga";
 
     public TimeOnly DailyUpdateTime { get; set; } = new(7, 0);
+
+    /// <summary>Later than the rest, because the Bundesbank publishes a day's Euribor the next morning.</summary>
+    public TimeOnly EuriborUpdateTime { get; set; } = new(12, 0);
 }
 
 /// <summary>Bound from watchlist.json, which is a file of its own so that it can be replaced whole.</summary>

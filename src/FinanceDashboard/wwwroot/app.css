@@ -104,6 +104,7 @@ main > h2 { margin: 32px 0 8px; }
 .ranges a[aria-current] { border-color: var(--ink); background: var(--ink); color: var(--page); }
 
 .tiles { display: grid; gap: 16px; margin: 12px 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.monthly { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--grid); }
 .value { font-size: 1.75rem; font-weight: 600; line-height: 1.3; }
 .date { font-size: .9rem; }
 .changes { font-size: .875rem; }
