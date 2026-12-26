@@ -16,9 +16,6 @@ public sealed class DashboardOptions
 /// <summary>Bound from watchlist.json, which is a file of its own so that it can be replaced whole.</summary>
 public sealed class WatchlistOptions
 {
-    /// <summary>Marks the list on the page as examples that nobody has chosen yet.</summary>
-    public bool Placeholder { get; set; }
-
     public List<WatchlistItem> Items { get; set; } = [];
 }
 

@@ -54,8 +54,8 @@ Run the tests with `dotnet test`. They use saved sample answers and need no netw
 ## Configuration
 
 **Watchlist**: edit [watchlist.json](src/FinanceDashboard/watchlist.json) and restart. `Symbol` is the
-Yahoo Finance symbol, such as `VWCE.DE`. Set `Placeholder` to `false` once the list is your own. Keep
-it to symbols and names: amounts and other personal figures do not belong in git.
+Yahoo Finance symbol, such as `VWCE.DE`. The three funds in it are examples, not recommendations.
+Keep it to symbols and names: amounts and other personal figures do not belong in git.
 
 **App settings** are in [appsettings.json](src/FinanceDashboard/appsettings.json). An environment
 variable such as `Dashboard__DailyUpdateTime=06:30` overrides them.

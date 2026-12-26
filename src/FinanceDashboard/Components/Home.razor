@@ -105,10 +105,6 @@
     {
         <p>The watchlist is empty. Add symbols to watchlist.json.</p>
     }
-    else if (Catalog.WatchlistIsPlaceholder)
-    {
-        <p class="notice">These funds are placeholders, not recommendations. Choose your own in watchlist.json.</p>
-    }
     <div class="grid">
         @foreach (var definition in Catalog.Watchlist)
         {

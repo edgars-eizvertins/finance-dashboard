@@ -80,12 +80,10 @@ public sealed class SeriesCatalog
         if (Watchlist.DistinctBy(s => s.Id).Count() != Watchlist.Count)
             throw new InvalidOperationException("watchlist.json lists the same Symbol twice.");
 
-        WatchlistIsPlaceholder = watchlist.Value.Placeholder;
         All = [.. EuriborDaily, .. EuriborMonthly, .. Inflation, DepositRate, EurUsd, Brent, .. Watchlist];
     }
 
     public IReadOnlyList<SeriesDefinition> Watchlist { get; }
-    public bool WatchlistIsPlaceholder { get; }
     public IReadOnlyList<SeriesDefinition> All { get; }
 
     private static SeriesDefinition DailyEuribor(string name, string id, string key) => new(
