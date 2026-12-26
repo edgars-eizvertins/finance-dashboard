@@ -35,7 +35,7 @@ public sealed class PageTests : IDisposable
         var html = await GetPage("/");
 
         Assert.Contains("Loading the first data", html);
-        Assert.Contains("Not enough data for a chart yet", html);
+        Assert.Contains("Not enough data for a chart of this period", html);
     }
 
     [Fact]
@@ -45,7 +45,7 @@ public sealed class PageTests : IDisposable
             YahooSeriesSource.Parse(Sample.Read("yahoo-brent.json"), "BZ=F", Sample.SavedAt), Sample.SavedAt.AddHours(-3));
         _database.Store.SaveFailure("brent", "HTTP 429", Sample.SavedAt);
 
-        var html = await GetPage("/?years=5");
+        var html = await GetPage("/?period=5y");
 
         Assert.Contains("90.80 USD", html);
         Assert.Contains("24 Dec 2026", html);
@@ -53,10 +53,14 @@ public sealed class PageTests : IDisposable
         Assert.Contains("The last update failed (HTTP 429). Showing what was stored on 26 Dec 2026, 12:00.", html);
     }
 
-    [Fact]
-    public async Task Unknown_period_falls_back_to_the_default()
+    [Theory]
+    [InlineData("/", "1m")]
+    [InlineData("/?period=abc", "1m")]
+    [InlineData("/?period=1w", "1w")]
+    [InlineData("/?period=6m", "6m")]
+    public async Task Chosen_period_is_marked_and_one_month_is_the_default(string url, string selected)
     {
-        Assert.Contains("""<a href="?years=1" aria-current="true">""", await GetPage("/?years=abc"));
+        Assert.Contains($"""<a href="?period={selected}#charts" aria-current="true">""", await GetPage(url));
     }
 
     [Fact]

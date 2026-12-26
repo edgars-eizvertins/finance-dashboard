@@ -128,7 +128,7 @@ public class DashboardTests
     {
         var chart = ChartModel.Create(
             [new("a", [new(Today.AddDays(-100), 1m), new(Today.AddDays(-50), 3m)]), new("b", [new(Today.AddDays(-100), 2m)])],
-            Today, years: 1)!;
+            Today, ChartPeriod.Find("1y"))!;
 
         Assert.Equal([0, 50], chart.Rows.Select(r => r.X));
         Assert.Equal([3m, null], chart.Rows[1].Values);
@@ -141,9 +141,40 @@ public class DashboardTests
     {
         var chart = ChartModel.Create(
             [new("rate", [.. Enumerable.Range(0, 3000).Select(i => new Observation(Today.AddDays(i - 2999), i < 2997 ? 2.5m : 2.75m))])],
-            Today, years: 5, isStep: true)!;
+            Today, ChartPeriod.Find("5y"), isStep: true)!;
 
-        Assert.Equal([new(2021, 12, 1), Today.AddDays(-2), Today], chart.Rows.Select(r => r.Date));
+        Assert.Equal([Today.AddYears(-5), Today.AddDays(-2), Today], chart.Rows.Select(r => r.Date));
+    }
+
+    [Fact]
+    public void Short_chart_starts_with_the_last_value_before_the_period()
+    {
+        // The week starts on a Saturday, so the value in force then is Friday's.
+        var chart = ChartModel.Create(
+            [new("a", [new(new(2026, 12, 17), 1m), new(new(2026, 12, 18), 2m), new(new(2026, 12, 21), 3m), new(new(2026, 12, 22), 4m)])],
+            new(2026, 12, 26), ChartPeriod.Find("1w"))!;
+
+        Assert.Equal([18, 21, 22], chart.Rows.Select(r => r.Date.Day));
+        Assert.Equal(["26 Dec", "24 Dec", "22 Dec", "20 Dec", "18 Dec"], chart.XTicks.Select(t => t.Label));
+    }
+
+    [Fact]
+    public void Short_chart_without_new_values_is_not_drawn() =>
+        Assert.Null(ChartModel.Create(
+            [new("a", [new(Today.AddDays(-20), 1m), new(Today.AddDays(-10), 2m)])], Today, ChartPeriod.Find("1w")));
+
+    [Fact]
+    public void Monthly_values_keep_at_least_a_year()
+    {
+        Assert.Equal("1y", ChartPeriod.Find("1w").ForMonthlyValues.Key);
+        Assert.Equal("5y", ChartPeriod.Find("5y").ForMonthlyValues.Key);
+
+        // Values are dated on the first of their month; the year starts inside December 2025.
+        var chart = ChartModel.Create(
+            [new("a", [.. Enumerable.Range(0, 24).Select(i => new Observation(new DateOnly(2024, 12, 1).AddMonths(i), i))])],
+            new(2026, 12, 26), ChartPeriod.Find("1y"))!;
+        Assert.Equal(new DateOnly(2025, 12, 1), chart.Rows[0].Date);
+        Assert.Equal(12, chart.Rows.Count);
     }
 
     private static IReadOnlyList<string> Summary(params SeriesSnapshot[] series) => WeeklySummary.Build(series, [], Today, Now);

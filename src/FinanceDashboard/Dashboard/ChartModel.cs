@@ -26,14 +26,11 @@ public sealed class ChartModel
     public required IReadOnlyList<ChartTick> YTicks { get; init; }
     public required bool IsStep { get; init; }
 
-    /// <param name="years">How far back the chart goes. Long daily series are thinned to the last value of each week.</param>
     /// <param name="isStep">The value holds until the next one, as with an official rate.</param>
-    public static ChartModel? Create(IReadOnlyList<ChartLine> lines, DateOnly today, int years, bool isStep = false)
+    public static ChartModel? Create(IReadOnlyList<ChartLine> lines, DateOnly today, ChartPeriod period, bool isStep = false)
     {
-        // Whole months, so that a monthly series keeps the month in which the period starts.
-        var from = new DateOnly(today.Year - years, today.Month, 1);
-        var visible = lines
-            .Select(l => isStep ? ChangesOnly(l.Observations, from) : Thin([.. l.Observations.Where(o => o.Date >= from)], years))
+        var visible = lines.Select(l => Since(l.Observations, period.Start(today)))
+            .Select(v => isStep ? ChangesOnly(v) : period.IsThinned ? Thin(v) : v)
             .ToList();
         var all = visible.SelectMany(v => v).ToList();
         if (all.Count < 2)
@@ -59,23 +56,27 @@ public sealed class ChartModel
             Names = [.. lines.Select(l => l.Name)],
             Paths = [.. visible.Select(v => Path(v, X, Y, isStep))],
             Rows = rows,
-            XTicks = [.. DateTicks(start, today, years).Select(t => new ChartTick(X(t.Date), t.Label))],
+            XTicks = [.. DateTicks(start, today, period).Select(t => new ChartTick(X(t.Date), t.Label))],
             YTicks = [.. Enumerable.Range(0, (int)((high - low) / step) + 1).Select(i => low + i * step)
                 .Select(v => new ChartTick(Y(v), v.ToString("#,0." + new string('0', TrimmedScale(step)), CultureInfo.InvariantCulture)))],
             IsStep = isStep,
         };
     }
 
-    private static IReadOnlyList<Observation> Thin(IReadOnlyList<Observation> observations, int years) =>
-        years < 5 || observations.Count < 300
+    /// <summary>Starts with the value that was the newest when the period began, even if it is a little older.</summary>
+    private static IReadOnlyList<Observation> Since(IReadOnlyList<Observation> observations, DateOnly start) =>
+        [.. observations.Skip(observations.Count(o => o.Date <= start) - 1)];
+
+    private static IReadOnlyList<Observation> Thin(IReadOnlyList<Observation> observations) =>
+        observations.Count < 300
             ? observations
             : [.. observations.GroupBy(o => (o.Date.DayNumber - 1) / 7).Select(week => week.Last())];
 
-    /// <summary>The value in force at the start, every change after it, and the newest value.</summary>
-    private static List<Observation> ChangesOnly(IReadOnlyList<Observation> observations, DateOnly from)
+    /// <summary>The first value, every change after it, and the newest value.</summary>
+    private static IReadOnlyList<Observation> ChangesOnly(IReadOnlyList<Observation> observations)
     {
         var result = new List<Observation>();
-        foreach (var o in observations.Where(o => o.Date >= from))
+        foreach (var o in observations)
         {
             if (result.Count == 0 || result[^1].Value != o.Value)
                 result.Add(o);
@@ -113,14 +114,23 @@ public sealed class ChartModel
         return low == high ? (low - step, high + step, step) : (low, high, step);
     }
 
-    private static IEnumerable<(DateOnly Date, string Label)> DateTicks(DateOnly start, DateOnly end, int years)
+    private static IEnumerable<(DateOnly Date, string Label)> DateTicks(DateOnly start, DateOnly end, ChartPeriod period)
     {
-        if (years == 1)
+        if (period.Months <= 1)
         {
+            var days = period.Months == 0 ? 2 : 7;
+            for (var day = end; day >= start; day = day.AddDays(-days))
+                yield return (day, day.ToString("d MMM", CultureInfo.InvariantCulture));
+            yield break;
+        }
+
+        if (period.Months <= 12)
+        {
+            var (months, format) = period.Months <= 6 ? (1, "MMM") : (3, "MMM yyyy");
             for (var month = new DateOnly(start.Year, start.Month, 1); month <= end; month = month.AddMonths(1))
             {
-                if (month >= start && month.Month % 3 == 1)
-                    yield return (month, month.ToString("MMM yyyy", CultureInfo.InvariantCulture));
+                if (month >= start && (month.Month - 1) % months == 0)
+                    yield return (month, month.ToString(format, CultureInfo.InvariantCulture));
             }
 
             yield break;

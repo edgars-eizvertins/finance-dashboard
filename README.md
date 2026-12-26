@@ -2,7 +2,8 @@
 
 One page with the numbers I follow: Euribor, the ECB deposit rate, EUR/USD, Brent oil, a watchlist
 of funds or stocks, and the coming central bank and inflation dates. It starts with a short "what
-changed this week", made by plain rules from the stored data.
+changed this week", made by plain rules from the stored data. The charts show one month, and buttons
+switch them to any period from one week to ten years.
 
 Information only. It gives no buy or sell signals and no investment advice.
 

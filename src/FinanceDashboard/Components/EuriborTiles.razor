@@ -7,11 +7,11 @@
         </div>
     }
 </div>
-<Chart Title="@Title" Series="Series" Today="Today" Years="Years" />
+<Chart Title="@Title" Series="Series" Today="Today" Period="Period" />
 
 @code {
     [Parameter, EditorRequired] public string Title { get; set; } = "";
     [Parameter, EditorRequired] public IReadOnlyList<SeriesSnapshot> Series { get; set; } = [];
     [Parameter, EditorRequired] public DateOnly Today { get; set; }
-    [Parameter, EditorRequired] public int Years { get; set; }
+    [Parameter, EditorRequired] public ChartPeriod Period { get; set; } = null!;
 }

@@ -2,7 +2,7 @@
    is one copy of the data and the page still works without JavaScript. *@
 @if (_chart is null)
 {
-    <p class="hint">Not enough data for a chart yet.</p>
+    <p class="hint">Not enough data for a chart of this period.</p>
 }
 else
 {
@@ -64,13 +64,13 @@ else
     [Parameter, EditorRequired] public string Title { get; set; } = "";
     [Parameter, EditorRequired] public IReadOnlyList<SeriesSnapshot> Series { get; set; } = [];
     [Parameter, EditorRequired] public DateOnly Today { get; set; }
-    [Parameter, EditorRequired] public int Years { get; set; }
+    [Parameter, EditorRequired] public ChartPeriod Period { get; set; } = null!;
 
     private SeriesDefinition Definition => Series[0].Definition;
 
     protected override void OnParametersSet() => _chart = ChartModel.Create(
         [.. Series.Select(s => new ChartLine(Series.Count > 1 ? s.Definition.Name : ColumnName(s), s.Stored.Observations))],
-        Today, Years, isStep: Definition == SeriesCatalog.DepositRate);
+        Today, Period, isStep: Definition == SeriesCatalog.DepositRate);
 
     private static string ColumnName(SeriesSnapshot s) => s.Definition.Kind == ValueKind.Price ? s.Stored.Unit : s.Definition.Name;
 

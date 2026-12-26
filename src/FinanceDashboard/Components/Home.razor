@@ -61,13 +61,14 @@
         </section>
     </div>
 
-    <nav class="ranges" aria-label="Chart period">
+    <nav class="ranges" id="charts" aria-label="Chart period">
         <span>Charts show</span>
-        @foreach (var years in Ranges)
+        @foreach (var period in ChartPeriod.All)
         {
-            <a href="@($"?years={years}")" aria-current="@(years == _years ? "true" : null)">@years @(years == 1 ? "year" : "years")</a>
+            @* The page is rendered again, so the anchor keeps the charts in view. *@
+            <a href="@($"?period={period.Key}#charts")" aria-current="@(period == _period ? "true" : null)">@period.Label</a>
         }
-        @if (_years > 1)
+        @if (_period.IsThinned)
         {
             <span class="hint">Daily values are drawn as the last value of each week.</span>
         }
@@ -76,20 +77,20 @@
     <section class="card" aria-labelledby="euribor">
         <h2 id="euribor">Euribor, daily</h2>
         <p class="hint">Each day's rate appears here one working day later, or more around holidays.</p>
-        <EuriborTiles Title="Euribor, daily, in percent" Series="[.. SeriesCatalog.EuriborDaily.Select(s => _data[s])]" Today="_data.Today" Years="_years" />
+        <EuriborTiles Title="Euribor, daily, in percent" Series="[.. SeriesCatalog.EuriborDaily.Select(s => _data[s])]" Today="_data.Today" Period="_period" />
         <details class="monthly">
             <summary>Show monthly averages</summary>
-            <p class="hint">Each value is the average of a whole month.</p>
-            <EuriborTiles Title="Euribor, monthly averages in percent" Series="[.. SeriesCatalog.EuriborMonthly.Select(s => _data[s])]" Today="_data.Today" Years="_years" />
+            <p class="hint">Each value is the average of a whole month. This chart shows at least 1 year.</p>
+            <EuriborTiles Title="Euribor, monthly averages in percent" Series="[.. SeriesCatalog.EuriborMonthly.Select(s => _data[s])]" Today="_data.Today" Period="_period.ForMonthlyValues" />
         </details>
     </section>
 
     <div class="grid">
-        <SeriesCard Series="_data[SeriesCatalog.DepositRate]" Today="_data.Today" Years="_years"
+        <SeriesCard Series="_data[SeriesCatalog.DepositRate]" Today="_data.Today" Period="_period"
                     Note="The rate banks get for overnight deposits at the ECB. The line shows when each change took effect." />
-        <SeriesCard Series="_data[SeriesCatalog.EurUsd]" Today="_data.Today" Years="_years"
+        <SeriesCard Series="_data[SeriesCatalog.EurUsd]" Today="_data.Today" Period="_period"
                     Note="ECB reference rate: US dollars for one euro." />
-        <SeriesCard Series="_data[SeriesCatalog.Brent]" Today="_data.Today" Years="_years"
+        <SeriesCard Series="_data[SeriesCatalog.Brent]" Today="_data.Today" Period="_period"
                     Note="Daily close of the nearest futures contract, in dollars per barrel. About once a month the source moves to the next contract, which can shift the price without a market move." />
     </div>
 
@@ -105,7 +106,7 @@
     <div class="grid">
         @foreach (var definition in Catalog.Watchlist)
         {
-            <SeriesCard @key="definition.Id" Series="_data[definition]" Today="_data.Today" Years="_years"
+            <SeriesCard @key="definition.Id" Series="_data[definition]" Today="_data.Today" Period="_period"
                         Note="@($"{definition.SourceKey}, daily close.")" />
         }
     </div>
@@ -113,20 +114,18 @@
 
 @code {
     private const int EventsShown = 6;
-    private static readonly int[] Ranges = [1, 5, 10];
 
     private DashboardSnapshot _data = null!;
-    private int _years;
+    private ChartPeriod _period = null!;
 
     [Inject] private LocalClock Clock { get; set; } = null!;
 
-    // Text, because a number parameter would turn a mistyped address into an error page.
-    [SupplyParameterFromQuery(Name = "years")] private string? RequestedYears { get; set; }
+    [SupplyParameterFromQuery(Name = "period")] private string? RequestedPeriod { get; set; }
 
     protected override void OnInitialized()
     {
         _data = Reader.Read();
-        _years = int.TryParse(RequestedYears, out var years) && Ranges.Contains(years) ? years : Ranges[0];
+        _period = ChartPeriod.Find(RequestedPeriod);
     }
 
     private string Checked(FinanceDashboard.Storage.SourceStatus? status) =>
