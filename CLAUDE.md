@@ -8,6 +8,8 @@ daily background update. `README.md` covers running, configuration and deploymen
 - `dotnet run --project src/FinanceDashboard` opens <http://localhost:8094>
 - `dotnet test` needs no network
 - `docker build --platform linux/arm64 .` checks the Pi image
+- `./scripts/publish-image.sh v0.1.0` publishes to Docker Hub (public). Only when the user asks, and
+  always with a new version
 
 ## Layout (`src/FinanceDashboard`)
 

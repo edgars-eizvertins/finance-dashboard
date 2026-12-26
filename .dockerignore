@@ -4,6 +4,7 @@
 **/obj/
 **/data/
 tests/
+scripts/
 *.md
 .env
 compose.yaml

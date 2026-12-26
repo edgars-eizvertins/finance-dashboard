@@ -73,20 +73,25 @@ variable such as `Dashboard__DailyUpdateTime=06:30` overrides them.
 |---|---|---|
 | `BIND_ADDRESS` | `127.0.0.1` | Address that the page listens on. See below. |
 | `PORT` | `8094` | Port on the host. |
-| `IMAGE_TAG` | `0.1.0` | Image version. |
+| `IMAGE_TAG` | `v0.1.0` | Image version on Docker Hub. |
 | `WATCHLIST` | `./src/FinanceDashboard/watchlist.json` | Watchlist file to mount. |
+
+## Publish an image
+
+The image is on Docker Hub as
+[eeizvertins/finance-dashboard](https://hub.docker.com/r/eeizvertins/finance-dashboard), for x64 and
+arm64 under the same tag. To publish a new version, commit, sign in with `docker login`, and run:
+
+```bash
+./scripts/publish-image.sh v0.1.0
+```
+
+It also moves `latest`, and refuses a version that already exists. Then raise `IMAGE_TAG` in
+`compose.yaml` to match.
 
 ## Deploy to a Raspberry Pi
 
-Build on the laptop, not on the Pi. The arm64 build needs no emulation.
-
-```bash
-docker build --platform linux/arm64 -t finance-dashboard:0.1.0-arm64 .
-```
-
-```bash
-docker save finance-dashboard:0.1.0-arm64 | gzip | ssh <user>@<pi> 'gunzip | docker load'
-```
+The Pi pulls the image, so nothing is built there. Create the folder and copy two files:
 
 ```bash
 ssh <user>@<pi> 'mkdir -p ~/docker/finance-dashboard'
@@ -99,7 +104,7 @@ scp compose.yaml src/FinanceDashboard/watchlist.json <user>@<pi>:~/docker/financ
 On the Pi, create `~/docker/finance-dashboard/.env`:
 
 ```
-IMAGE_TAG=0.1.0-arm64
+IMAGE_TAG=v0.1.0
 WATCHLIST=./watchlist.json
 ```
 
@@ -108,6 +113,8 @@ Then start it there:
 ```bash
 docker compose up -d --no-build
 ```
+
+To update, change `IMAGE_TAG` and run the same command again.
 
 `docker compose down -v` deletes the stored history. Most of it is loaded again on the next start.
 
