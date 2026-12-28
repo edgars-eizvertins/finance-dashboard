@@ -10,6 +10,7 @@ public enum SeriesSource { Ecb, Bundesbank, Yahoo }
 /// <param name="SourceKey">What the source calls the series: a series key or a ticker symbol.</param>
 /// <param name="IsMonthly">The date is the first day of the month that the value covers.</param>
 /// <param name="MaxAgeDays">Days after the end of the covered period before the value counts as old.</param>
+/// <param name="IsReadOften">Read every few hours instead of once a day, because it is published during the day.</param>
 public sealed record SeriesDefinition(
     string Id,
     string Name,
@@ -18,7 +19,8 @@ public sealed record SeriesDefinition(
     SeriesSource Source,
     string SourceKey,
     bool IsMonthly,
-    int MaxAgeDays)
+    int MaxAgeDays,
+    bool IsReadOften = false)
 {
     public string SourceName => Source switch
     {
@@ -61,7 +63,7 @@ public sealed class SeriesCatalog
 
     public static readonly SeriesDefinition EurUsd = new(
         "eur-usd", "EUR/USD", ValueKind.ExchangeRate, Decimals: 4, SeriesSource.Ecb,
-        "EXR/D.USD.EUR.SP00.A", IsMonthly: false, DailyMaxAge);
+        "EXR/D.USD.EUR.SP00.A", IsMonthly: false, DailyMaxAge, IsReadOften: true);
 
     public static readonly SeriesDefinition Brent = new(
         "brent", "Brent oil", ValueKind.Price, Decimals: 2, SeriesSource.Yahoo,
@@ -88,7 +90,7 @@ public sealed class SeriesCatalog
 
     private static SeriesDefinition DailyEuribor(string name, string id, string key) => new(
         $"euribor-daily-{id}", name, ValueKind.Percent, Decimals: 3, SeriesSource.Bundesbank,
-        $"BBIG1/D.D0.EUR.MMKT.EURIBOR.{key}.BID._Z", IsMonthly: false, DailyMaxAge);
+        $"BBIG1/D.D0.EUR.MMKT.EURIBOR.{key}.BID._Z", IsMonthly: false, DailyMaxAge, IsReadOften: true);
 
     private static SeriesDefinition MonthlyEuribor(string name, string id, string key) => new(
         $"euribor-{id}", name, ValueKind.Percent, Decimals: 3, SeriesSource.Ecb,

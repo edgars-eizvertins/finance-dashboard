@@ -67,29 +67,33 @@ public sealed class UpdaterTests : IDisposable
         await Update();
         await Update();
         Assert.Equal(2, _yahoo.Requests);
-        Assert.Equal(2, _ecb.Requests);
+        Assert.Equal(2, _ecb.RequestsFor(SeriesCatalog.DepositRate));
     }
 
     [Fact]
-    public async Task Daily_euribor_is_read_again_after_every_interval_and_the_others_are_not()
+    public async Task Daily_euribor_and_eur_usd_are_read_again_after_every_interval_and_the_others_are_not()
     {
-        var interval = new DashboardOptions().EuriborUpdateInterval;
+        var interval = new DashboardOptions().FrequentUpdateInterval;
         await Update();
 
         _time.Now += interval - TimeSpan.FromMinutes(1);
         await Update();
         Assert.Equal(1, _bundesbank.Requests);
+        Assert.Equal(1, _ecb.RequestsFor(SeriesCatalog.EurUsd));
 
         _time.Now += TimeSpan.FromMinutes(2);
         await Update();
         await Update();
         Assert.Equal(2, _bundesbank.Requests);
+        Assert.Equal(2, _ecb.RequestsFor(SeriesCatalog.EurUsd));
 
         _time.Now += interval + TimeSpan.FromMinutes(1);
         await Update();
         Assert.Equal(3, _bundesbank.Requests);
+        Assert.Equal(3, _ecb.RequestsFor(SeriesCatalog.EurUsd));
         Assert.Equal(1, _yahoo.Requests);
-        Assert.Equal(1, _ecb.Requests);
+        Assert.Equal(1, _ecb.RequestsFor(SeriesCatalog.DepositRate));
+        Assert.Equal(1, _ecb.RequestsFor(SeriesCatalog.EuriborMonthly[0]));
     }
 
     [Fact]
@@ -147,6 +151,7 @@ public sealed class UpdaterTests : IDisposable
         public SeriesSource Kind => kind;
         public Exception? Error { get; set; }
         public int Requests => _requests.Values.DefaultIfEmpty().Max();
+        public int RequestsFor(SeriesDefinition series) => _requests.GetValueOrDefault(series.SourceKey);
 
         private readonly Dictionary<string, int> _requests = [];
 

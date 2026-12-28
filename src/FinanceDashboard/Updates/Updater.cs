@@ -5,8 +5,8 @@ using Microsoft.Extensions.Options;
 namespace FinanceDashboard.Updates;
 
 /// <summary>
-/// Reads every source once a day, except daily Euribor, which is read every few hours. A failed
-/// source is read again every two hours until it works.
+/// Reads every source once a day, except the few series that are published during the day, which
+/// are read every few hours. A failed source is read again every two hours until it works.
 /// </summary>
 public sealed class Updater(
     SeriesCatalog catalog,
@@ -30,8 +30,8 @@ public sealed class Updater(
     {
         foreach (var series in catalog.All.Where(s => s.Source == source.Kind))
         {
-            var oldestAllowed = source.Kind == SeriesSource.Bundesbank
-                ? clock.Now - options.Value.EuriborUpdateInterval
+            var oldestAllowed = series.IsReadOften
+                ? clock.Now - options.Value.FrequentUpdateInterval
                 : LastDailyUpdate();
             await UpdateAsync(series.Id, oldestAllowed, async () =>
                 store.SaveSeries(series.Id, await source.FetchAsync(series.SourceKey, cancellationToken), clock.Now),
