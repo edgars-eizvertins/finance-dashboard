@@ -9,8 +9,11 @@ public sealed class DashboardOptions
 
     public TimeOnly DailyUpdateTime { get; set; } = new(7, 0);
 
-    /// <summary>Later than the rest, because the Bundesbank publishes a day's Euribor the next morning.</summary>
-    public TimeOnly EuriborUpdateTime { get; set; } = new(12, 0);
+    /// <summary>
+    /// Daily Euribor is read all day long, because the hour when the Bundesbank publishes it varies:
+    /// usually in the morning, but in the afternoon after the Christmas holidays of 2026.
+    /// </summary>
+    public TimeSpan EuriborUpdateInterval { get; set; } = TimeSpan.FromHours(3);
 }
 
 /// <summary>Bound from watchlist.json, which is a file of its own so that it can be replaced whole.</summary>

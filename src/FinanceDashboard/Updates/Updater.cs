@@ -4,7 +4,10 @@ using Microsoft.Extensions.Options;
 
 namespace FinanceDashboard.Updates;
 
-/// <summary>Reads every source once a day, and a failed one again every two hours until it works.</summary>
+/// <summary>
+/// Reads every source once a day, except daily Euribor, which is read every few hours. A failed
+/// source is read again every two hours until it works.
+/// </summary>
 public sealed class Updater(
     SeriesCatalog catalog,
     IEnumerable<ISeriesSource> seriesSources,
@@ -25,10 +28,12 @@ public sealed class Updater(
 
     private async Task UpdateSeriesAsync(ISeriesSource source, CancellationToken cancellationToken)
     {
-        var updateTime = source.Kind == SeriesSource.Bundesbank ? options.Value.EuriborUpdateTime : options.Value.DailyUpdateTime;
         foreach (var series in catalog.All.Where(s => s.Source == source.Kind))
         {
-            await UpdateAsync(series.Id, updateTime, async () =>
+            var oldestAllowed = source.Kind == SeriesSource.Bundesbank
+                ? clock.Now - options.Value.EuriborUpdateInterval
+                : LastDailyUpdate();
+            await UpdateAsync(series.Id, oldestAllowed, async () =>
                 store.SaveSeries(series.Id, await source.FetchAsync(series.SourceKey, cancellationToken), clock.Now),
                 cancellationToken);
         }
@@ -38,7 +43,7 @@ public sealed class Updater(
     {
         foreach (var calendar in calendarSources)
         {
-            await UpdateAsync(calendar.Id, options.Value.DailyUpdateTime, async () =>
+            await UpdateAsync(calendar.Id, LastDailyUpdate(), async () =>
             {
                 var today = clock.Today;
                 store.SaveEvents(calendar.Id, await calendar.FetchAsync(today, cancellationToken), today, clock.Now);
@@ -46,9 +51,9 @@ public sealed class Updater(
         }
     }
 
-    private async Task UpdateAsync(string sourceId, TimeOnly updateTime, Func<Task> update, CancellationToken cancellationToken)
+    private async Task UpdateAsync(string sourceId, DateTimeOffset oldestAllowed, Func<Task> update, CancellationToken cancellationToken)
     {
-        if (!IsDue(store.GetStatus(sourceId), updateTime))
+        if (!IsDue(store.GetStatus(sourceId), oldestAllowed))
             return;
 
         try
@@ -64,17 +69,21 @@ public sealed class Updater(
         }
     }
 
-    private bool IsDue(SourceStatus? status, TimeOnly updateTime)
+    /// <summary>The newest moment, today or yesterday, when the daily update was planned.</summary>
+    private DateTimeOffset LastDailyUpdate()
+    {
+        var updateTime = options.Value.DailyUpdateTime;
+        var today = clock.AtLocal(clock.Today, updateTime);
+        return clock.Now >= today ? today : clock.AtLocal(clock.Today.AddDays(-1), updateTime);
+    }
+
+    /// <param name="oldestAllowed">A source whose last success is older than this is read again.</param>
+    private bool IsDue(SourceStatus? status, DateTimeOffset oldestAllowed)
     {
         if (status is null)
             return true;
-
-        var now = clock.Now;
-        var today = clock.AtLocal(clock.Today, updateTime);
-        var lastSlot = now >= today ? today : clock.AtLocal(clock.Today.AddDays(-1), updateTime);
-
         if (status.LastError is null)
-            return status.LastSuccess < lastSlot;
-        return now - status.LastAttempt >= RetryDelay;
+            return status.LastSuccess < oldestAllowed;
+        return clock.Now - status.LastAttempt >= RetryDelay;
     }
 }

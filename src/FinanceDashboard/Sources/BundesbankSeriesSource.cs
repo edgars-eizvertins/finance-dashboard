@@ -5,7 +5,7 @@ namespace FinanceDashboard.Sources;
 
 /// <summary>
 /// Reads daily Euribor from the Bundesbank's free API. A day's rate appears there on the next
-/// working day at about 10:00 in Frankfurt. Commercial use needs a licence from EMMI.
+/// working day, usually at about 10:00 in Frankfurt. Commercial use needs a licence from EMMI.
 /// </summary>
 public sealed partial class BundesbankSeriesSource(HttpClient http, TimeProvider time) : ISeriesSource
 {

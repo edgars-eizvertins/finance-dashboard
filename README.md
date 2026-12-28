@@ -30,7 +30,7 @@ Run the tests with `dotnet test`. They use saved sample answers and need no netw
 
 | Data | Source | Notes |
 |---|---|---|
-| Euribor 3, 6 and 12 months, daily | Deutsche Bundesbank API | A day's rate appears on the next working day at about 11:00 in Riga. |
+| Euribor 3, 6 and 12 months, daily | Deutsche Bundesbank API | A day's rate appears on the next working day, usually at about 11:00 in Riga, sometimes later. |
 | Euribor 3, 6 and 12 months, monthly averages | ECB Data Portal | A month appears early in the next one. |
 | Inflation in the euro area and Latvia (HICP, yearly change) | ECB Data Portal | Monthly, from Eurostat. |
 | ECB deposit rate, EUR/USD | ECB Data Portal | Daily. |
@@ -39,7 +39,8 @@ Run the tests with `dotnet test`. They use saved sample answers and need no netw
 | Fed rate decisions | Fed FOMC calendar | The last day of each meeting. Strategy-only meetings are left out. |
 | Euro area inflation dates | Eurostat release calendar | First estimate and final figure. |
 
-- **Updates** run once a day, at 07:00 and for daily Euribor at 12:00. A failed source is tried again every two hours. The page only
+- **Updates** run once a day at 07:00. Daily Euribor is read about every 3 hours instead, because the
+  hour when it is published varies. A failed source is tried again every two hours. The page only
   reads the database, so opening it never calls a source.
 - **Stale** means that the last update failed, that there was no update for three days, or that the
   newest value is older than expected. The last stored value stays on the page. Nothing is estimated
@@ -65,7 +66,7 @@ variable such as `Dashboard__DailyUpdateTime=06:30` overrides them.
 | `DatabasePath` | `data/finance.db` | SQLite file. In Docker: `/data/finance.db`, on a volume. |
 | `TimeZone` | `Europe/Riga` | Decides what "today" is and when the update runs. |
 | `DailyUpdateTime` | `07:00` | Late enough for the US close of the day before. |
-| `EuriborUpdateTime` | `12:00` | Daily Euribor only: late enough for the Bundesbank's morning update. |
+| `EuriborUpdateInterval` | `03:00:00` | Daily Euribor only: time between two reads, as hours:minutes:seconds. |
 
 **Docker Compose** reads these from the environment or from a `.env` file beside `compose.yaml`:
 
@@ -73,7 +74,7 @@ variable such as `Dashboard__DailyUpdateTime=06:30` overrides them.
 |---|---|---|
 | `BIND_ADDRESS` | `127.0.0.1` | Address that the page listens on. See below. |
 | `PORT` | `8094` | Port on the host. |
-| `IMAGE_TAG` | `v0.1.0` | Image version on Docker Hub. |
+| `IMAGE_TAG` | `v0.1.1` | Image version on Docker Hub. |
 | `WATCHLIST` | `./src/FinanceDashboard/watchlist.json` | Watchlist file to mount. |
 
 ## Publish an image
@@ -106,7 +107,7 @@ scp compose.yaml src/FinanceDashboard/watchlist.json <user>@<pi>:~/docker/financ
 On the Pi, create `~/docker/finance-dashboard/.env`:
 
 ```
-IMAGE_TAG=v0.1.0
+IMAGE_TAG=v0.1.1
 WATCHLIST=./watchlist.json
 ```
 

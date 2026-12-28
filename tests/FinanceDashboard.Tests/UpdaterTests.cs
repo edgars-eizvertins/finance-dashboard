@@ -67,12 +67,43 @@ public sealed class UpdaterTests : IDisposable
         await Update();
         await Update();
         Assert.Equal(2, _yahoo.Requests);
+        Assert.Equal(2, _ecb.Requests);
+    }
 
-        Assert.Equal(1, _bundesbank.Requests); // Daily Euribor is published later in the morning.
-        _time.Now = new DateTimeOffset(2026, 12, 27, 10, 0, 0, TimeSpan.Zero); // 12:00 in Riga
+    [Fact]
+    public async Task Daily_euribor_is_read_again_after_every_interval_and_the_others_are_not()
+    {
+        var interval = new DashboardOptions().EuriborUpdateInterval;
+        await Update();
+
+        _time.Now += interval - TimeSpan.FromMinutes(1);
+        await Update();
+        Assert.Equal(1, _bundesbank.Requests);
+
+        _time.Now += TimeSpan.FromMinutes(2);
+        await Update();
         await Update();
         Assert.Equal(2, _bundesbank.Requests);
-        Assert.Equal(2, _yahoo.Requests);
+
+        _time.Now += interval + TimeSpan.FromMinutes(1);
+        await Update();
+        Assert.Equal(3, _bundesbank.Requests);
+        Assert.Equal(1, _yahoo.Requests);
+        Assert.Equal(1, _ecb.Requests);
+    }
+
+    [Fact]
+    public async Task Failed_daily_euribor_waits_for_the_retry_delay()
+    {
+        _bundesbank.Error = new HttpRequestException("down");
+        await Update();
+        _time.Now += Updater.RetryDelay - TimeSpan.FromMinutes(1);
+        await Update();
+        Assert.Equal(1, _bundesbank.Requests);
+
+        _time.Now += TimeSpan.FromMinutes(1);
+        await Update();
+        Assert.Equal(2, _bundesbank.Requests);
     }
 
     [Fact]

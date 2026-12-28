@@ -62,8 +62,8 @@ when to update, use a version tag such as `v0.1.0` instead of `latest`.
 
 - The buttons above the charts switch them between 1 week and 10 years.
 - Point at a chart, or touch it, to read the values. "Show values" opens them as a table.
-- The app checks its sources once a day: at 07:00, and at 12:00 for daily Euribor. A failed source is
-  tried again every two hours. Reload an open page to see new data.
+- The app checks its sources once a day at 07:00, and daily Euribor about every 3 hours. A failed
+  source is tried again every two hours. Reload an open page to see new data.
 
 ## Your own watchlist
 
@@ -92,7 +92,7 @@ Set these as environment variables:
 |---|---|---|
 | `Dashboard__TimeZone` | `Europe/Riga` | Time zone for dates and update times |
 | `Dashboard__DailyUpdateTime` | `07:00` | Daily update |
-| `Dashboard__EuriborUpdateTime` | `12:00` | Update of daily Euribor |
+| `Dashboard__EuriborUpdateInterval` | `03:00:00` | Time between two reads of daily Euribor |
 
 The container listens on port 8080, keeps its data in `/data`, and answers `ok` on `/healthz`.
 
