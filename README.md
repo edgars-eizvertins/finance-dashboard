@@ -75,7 +75,7 @@ variable such as `Dashboard__DailyUpdateTime=06:30` overrides them.
 |---|---|---|
 | `BIND_ADDRESS` | `127.0.0.1` | Address that the page listens on. See below. |
 | `PORT` | `8094` | Port on the host. |
-| `IMAGE_TAG` | `v0.1.1` | Image version on Docker Hub. |
+| `IMAGE_TAG` | `v0.1.2` | Image version on Docker Hub. |
 | `WATCHLIST` | `./src/FinanceDashboard/watchlist.json` | Watchlist file to mount. |
 
 ## Publish an image
@@ -108,7 +108,7 @@ scp compose.yaml src/FinanceDashboard/watchlist.json <user>@<pi>:~/docker/financ
 On the Pi, create `~/docker/finance-dashboard/.env`:
 
 ```
-IMAGE_TAG=v0.1.1
+IMAGE_TAG=v0.1.2
 WATCHLIST=./watchlist.json
 ```
 
